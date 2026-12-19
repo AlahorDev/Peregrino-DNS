@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         run: |
           $v = (Select-String -Path "peregrino_dns.py" -Pattern 'VERSION\s*=\s*"([^"]+)"').Matches.Groups[1].Value
-          if (-not $v) { $v = "v2.0" }
+          if (-not $v) { $v = "v2.1" }
           echo "tag=$v" >> $env:GITHUB_OUTPUT
 
       - name: Instalar dependências

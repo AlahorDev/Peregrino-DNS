@@ -3,8 +3,8 @@
 # Informações de versão do executável Peregrino DNS.exe (PyInstaller)
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 0, 0, 0),
-    prodvers=(2, 0, 0, 0),
+    filevers=(2, 1, 0, 0),
+    prodvers=(2, 1, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -20,12 +20,12 @@ VSVersionInfo(
           [
             StringStruct(u'CompanyName', u'Alahor Lab'),
             StringStruct(u'FileDescription', u'Peregrino DNS - Testador e trocador de DNS para Windows'),
-            StringStruct(u'FileVersion', u'2.0.0.0'),
+            StringStruct(u'FileVersion', u'2.1.0.0'),
             StringStruct(u'InternalName', u'Peregrino DNS'),
             StringStruct(u'LegalCopyright', u'Copyright (c) 2026 Alahor Lab'),
             StringStruct(u'OriginalFilename', u'Peregrino DNS.exe'),
             StringStruct(u'ProductName', u'Peregrino DNS'),
-            StringStruct(u'ProductVersion', u'2.0'),
+            StringStruct(u'ProductVersion', u'2.1'),
           ]
         )
       ]

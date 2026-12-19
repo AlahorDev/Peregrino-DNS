@@ -136,7 +136,7 @@ function hero(title, sub, big, prog, good = false) {
 async function startTest(applyAfter = false) {
   if (S.testing) return;
   S.testing = true; S.applyAfter = applyAfter; S.done = 0;
-  $('bTest').disabled = true; $('bTest').querySelector('span').textContent = 'Testando…';
+  $('bTest').disabled = true; $('bTest').querySelector('span:not(.ico)').textContent = 'Testando…';
   for (const s of S.servers) { S.res[s.primary] = 'loading'; paint(s.primary); }
   leaderIp = null; document.querySelectorAll('.row.lead').forEach(r => r.classList.remove('lead'));
   $('list').scrollTo({ top: 0, behavior: 'smooth' });
@@ -144,7 +144,7 @@ async function startTest(applyAfter = false) {
   hero(`Em voo… 0 de ${S.servers.length} servidores`, 'Medindo o tempo de resposta de cada DNS', '0%', 0);
   status('Testando todos os servidores… leva alguns segundos.');
   const ok = await api().start_test(S.servers.map(s => s.primary));
-  if (!ok) { S.testing = false; $('bTest').disabled = false; }
+  if (!ok) { S.testing = false; $('bTest').disabled = false; $('bTest').querySelector('span:not(.ico)').textContent = 'Testar DNS'; }
 }
 function onResult(r) {
   S.res[r.ip] = r; S.done++;
@@ -155,7 +155,7 @@ function onResult(r) {
 }
 async function onTestDone() {
   S.testing = false;
-  $('bTest').disabled = false; $('bTest').querySelector('span').textContent = 'Testar DNS';
+  $('bTest').disabled = false; $('bTest').querySelector('span:not(.ico)').textContent = 'Testar DNS';
   Sky.set('leave');
   clearTimeout(sortTimer); sortTimer = null;
   sortAnimated();
@@ -295,13 +295,13 @@ async function flushDNS() {
 async function searchDNS() {
   if (S.searching || S.testing) return;
   S.searching = true;
-  const b = $('bSearch'); b.disabled = true; b.querySelector('span').textContent = 'Buscando…';
+  const b = $('bSearch'); b.disabled = true; b.querySelector('span:not(.ico)').textContent = 'Buscando…';
   Sky.set('test');
   hero('Procurando DNS seguros…', 'Testando servidores de empresas conhecidas', '', 0);
   status('Testando servidores DNS de empresas conhecidas…');
   let added = [];
   try { added = await api().search(); } catch (e) { added = []; }
-  S.searching = false; b.disabled = false; b.querySelector('span').textContent = 'Buscar novos DNS';
+  S.searching = false; b.disabled = false; b.querySelector('span:not(.ico)').textContent = 'Buscar novos DNS';
   if (!added.length) {
     Sky.set('idle'); hero('Nenhum DNS novo', 'Você já tem todos os DNS seguros da lista, ou eles não responderam agora', '', 0);
     return toast('Nenhum DNS seguro novo para adicionar.', 'info');
@@ -496,8 +496,8 @@ async function clickUpdate() {
     if (r && r.available) {
       onUpdate(r);
     } else if (r && r.ok) {
-      $('updTxt').textContent = 'Atualizado (' + (S.info.version || 'v2.0') + ')';
-      toast(`Você já está na versão mais recente (${S.info.version || 'v2.0'}).`, 'ok');
+      $('updTxt').textContent = 'Atualizado (' + (S.info.version || 'v2.1') + ')';
+      toast(`Você já está na versão mais recente (${S.info.version || 'v2.1'}).`, 'ok');
       setTimeout(() => { if (!updateInfo) $('updTxt').textContent = 'Verificar atualizações'; }, 3500);
     } else {
       $('updTxt').textContent = 'Verificar atualizações';
@@ -520,7 +520,7 @@ async function boot() {
   S.servers = S.info.servers;
   $('ver').textContent = S.info.version;
   if ($('crVer')) $('crVer').textContent = S.info.version;
-  if ($('abVer')) $('abVer').textContent = String(S.info.version || '2.0').replace(/^v/i, '');
+  if ($('abVer')) $('abVer').textContent = String(S.info.version || '2.1').replace(/^v/i, '');
   const pill = $('adminPill');
   if (!S.info.windows) { pill.className = 'pill off'; pill.querySelector('span').textContent = 'Troca de DNS só no Windows'; }
   else if (S.info.admin) { pill.className = 'pill ok'; pill.querySelector('span').textContent = 'Modo administrador'; }
@@ -554,7 +554,14 @@ async function boot() {
   toggle('tV6', 'v6');
   document.querySelectorAll('#ctx [data-act]').forEach(b => b.onclick = () => ctxAction(b.dataset.act));
   document.addEventListener('click', e => { if (!e.target.closest('#ctx')) closeCtx(); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCtx(); $('mAbout').classList.remove('show'); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      closeCtx();
+      $('mAbout').classList.remove('show');
+      $('mAdd').classList.remove('show');
+      if (!SP.running) $('mSpeed').classList.remove('show');
+    }
+  });
   document.addEventListener('contextmenu', e => { if (!e.target.closest('.row') && !e.target.closest('input')) e.preventDefault(); });
   $('list').addEventListener('scroll', closeCtx);
   toggle('tCustom', 'custom', () => $('custom').classList.toggle('off', !S.custom));

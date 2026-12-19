@@ -38,7 +38,7 @@ if errorlevel 1 goto erro
 echo.
 echo  ==============================================
 echo   PRONTO! O instalador esta na pasta "instalador":
-echo   Peregrino-DNS-Instalador-2.0.exe
+echo   Peregrino-DNS-Instalador-2.1.exe
 echo  ==============================================
 explorer instalador
 pause
