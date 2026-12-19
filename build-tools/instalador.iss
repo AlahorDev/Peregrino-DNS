@@ -1,7 +1,7 @@
 ; Instalador do Peregrino DNS (Inno Setup 6)
 #define AppName "Peregrino DNS"
 #ifndef AppVersion
-  #define AppVersion "2.4"
+  #define AppVersion "2.5"
 #endif
 #define AppExe "Peregrino DNS.exe"
 
@@ -63,4 +63,13 @@ function InitializeSetup(): Boolean;
 begin
   SetEnvironmentVariable('PYINSTALLER_RESET_ENVIRONMENT', '1');
   Result := True;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/IM "{#AppExe}" /F', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(600);
+  Result := '';
 end;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.4 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.5 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -29,7 +29,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.4"
+VERSION = "v2.5"
 GITHUB_REPO = "edmilson2016/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
@@ -1121,11 +1121,11 @@ class Api:
                     except OSError:
                         pass
                     time.sleep(1.2)
-                    # instala sem janelas; o instalador fecha o programa e abre de novo sozinho
+                    # instala automaticamente com barra de progresso; fecha o antigo e reabre o novo sozinho
                     clean_env_for_child()
-                    ret =ctypes.windll.shell32.ShellExecuteW(
-                        None, "open", dest, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS",
-                        None, 0)
+                    ret = ctypes.windll.shell32.ShellExecuteW(
+                        None, "open", dest, "/SILENT /NORESTART /SP- /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS",
+                        None, 1)
                     if ret <= 32:
                         raise OSError("não consegui abrir o instalador")
                     time.sleep(0.5)
