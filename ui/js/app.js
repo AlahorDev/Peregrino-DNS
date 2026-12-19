@@ -543,7 +543,12 @@ async function startSpeed() {
 function mark(id) { ['stPing', 'stDown', 'stUp'].forEach(i => $(i).classList.toggle('on', i === id)); }
 const fmtM = m => m < 10 ? m.toFixed(1) : Math.round(m);
 function onSpeed(e) {
-  if (e.phase === 'ping') {
+  if (e.phase === 'find') {
+    mark(null); $('spPhase').textContent = 'Procurando o servidor mais próximo…';
+    if ($('spNote')) $('spNote').textContent = 'Buscando o servidor mais rápido perto de você…';
+  } else if (e.phase === 'server') {
+    if ($('spNote') && e.server) $('spNote').textContent = `Servidor selecionado: ${e.server} · usa uns 100 a 500 MB em conexões rápidas`;
+  } else if (e.phase === 'ping') {
     mark('stPing'); $('spPhase').textContent = 'Medindo o ping…';
     if (e.ping != null) $('vPing').textContent = e.ping.toFixed(1);
     if (e.jitter != null && (e.done || e.jitter > 0)) $('vJit').textContent = `variação ${e.jitter.toFixed(1)} ms`;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.7 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.8 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -30,21 +30,20 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.7"
+VERSION = "v2.8"
 GITHUB_REPO = "AlahorDev/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 # Notas de atualização mostradas quando o programa reabre após atualizar
 RELEASE_NOTES = {
     "novidades": [
-        "Escolha do tipo de DNS (Sem filtro, Segurança, Sem anúncios ou Família) antes de testar.",
-        "Pódio dos 3 mais rápidos com efeito de vidro transparente flutuante.",
-        "Ping atualizado ao vivo com 1 casa decimal e mediana no teste de internet.",
-        "Notas de atualização ao reabrir o programa, separando o que foi implementado e o que foi corrigido.",
+        "Teste de internet agora busca automaticamente o servidor Speedtest mais próximo da sua cidade/operadora, com reserva automática na Cloudflare.",
+        "Nome do servidor selecionado aparece ao vivo na janela do Teste de Internet.",
+        "Otimização de desempenho: animações e consultas pausam ao minimizar para a bandeja, liberando memória sem perder qualidade.",
     ],
     "correcoes": [
-        "Corrigida a atualização automática para encerrar a cópia antiga antes de instalar e reabrir o programa sozinho.",
-        "Subtítulo do pódio agora mostra exatamente o tipo de DNS que foi testado.",
+        "Corrigido o congelamento ('Não está respondendo') ao fechar a janela para a bandeja.",
+        "Atualizado o endereço oficial do projeto para AlahorDev/Peregrino-DNS.",
     ],
 }
 
@@ -658,35 +657,117 @@ def search_new_dns(known_ips):
 
 
 # --------------------------------------------------------------------------- #
-#  Teste de velocidade da internet (servidores da Cloudflare)
+#  Teste de velocidade da internet (Speedtest mais próximo + reserva Cloudflare)
 # --------------------------------------------------------------------------- #
 import http.client
 import ssl
 import statistics
+import urllib.parse
 
 SPEED_HOST = "speed.cloudflare.com"
 SPEED_PORT = 443
 SPEED_TLS = True
 
+CF_SERVER = {
+    "label": "Cloudflare",
+    "host": SPEED_HOST,
+    "port": SPEED_PORT,
+    "tls": SPEED_TLS,
+    "ping_path": "/__down?bytes=0",
+    "down_path": "/__down?bytes=50000000",
+    "up_path": "/__up",
+    "is_cf": True,
+}
 
-def _conn(timeout=10):
-    if SPEED_TLS:
-        return http.client.HTTPSConnection(SPEED_HOST, SPEED_PORT, timeout=timeout,
+HDRS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Peregrino-DNS", "Accept-Encoding": "identity"}
+
+
+def _conn(srv=None, timeout=10):
+    s = srv or CF_SERVER
+    if s["tls"]:
+        return http.client.HTTPSConnection(s["host"], s["port"], timeout=timeout,
                                            context=ssl.create_default_context())
-    return http.client.HTTPConnection(SPEED_HOST, SPEED_PORT, timeout=timeout)
+    return http.client.HTTPConnection(s["host"], s["port"], timeout=timeout)
 
 
-HDRS = {"User-Agent": "Peregrino-DNS", "Accept-Encoding": "identity"}
+def _probe_speed_server(srv):
+    """Confere se o servidor Speedtest responde rápido e aceita download; devolve ms ou None."""
+    c = _conn(srv, timeout=3)
+    try:
+        t0 = time.perf_counter()
+        c.request("GET", srv["ping_path"], headers=HDRS)
+        r = c.getresponse()
+        r.read()
+        ms = (time.perf_counter() - t0) * 1000
+        if r.status != 200:
+            return None
+        # segunda medição já com conexão aberta (latência real)
+        t1 = time.perf_counter()
+        c.request("GET", srv["ping_path"], headers=HDRS)
+        r2 = c.getresponse()
+        r2.read()
+        ms = (time.perf_counter() - t1) * 1000
+        return ms if r2.status == 200 else None
+    except Exception:
+        return None
+    finally:
+        try:
+            c.close()
+        except Exception:
+            pass
 
 
-def measure_ping(n=10, report=None):
-    c = _conn()
+def pick_speed_server():
+    """Escolhe o servidor Speedtest mais próximo do usuário; se falhar, cai para a Cloudflare."""
+    try:
+        req = urllib.request.Request(
+            "https://www.speedtest.net/api/js/servers?engine=js&limit=8",
+            headers=HDRS,
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            items = json.loads(resp.read().decode("utf-8", errors="replace"))
+        cands = []
+        for it in (items or [])[:6]:
+            u = urllib.parse.urlsplit(it.get("url") or "")
+            if not u.hostname:
+                continue
+            tls = (u.scheme == "https")
+            port = u.port or (443 if tls else 80)
+            path = u.path or "/speedtest/upload.php"
+            base = path.rsplit("/", 1)[0]
+            sponsor = (it.get("sponsor") or "").strip()
+            city = (it.get("name") or "").strip()
+            label = f"{sponsor} · {city}" if (sponsor and city) else (sponsor or city or u.hostname)
+            cands.append({
+                "label": label,
+                "host": u.hostname,
+                "port": port,
+                "tls": tls,
+                "ping_path": f"{base}/latency.txt",
+                "down_path": f"{base}/random4000x4000.jpg",
+                "up_path": path,
+                "is_cf": False,
+            })
+        if cands:
+            with ThreadPoolExecutor(max_workers=len(cands)) as ex:
+                pings = list(ex.map(_probe_speed_server, cands))
+            ok = sorted([(ms, s) for ms, s in zip(pings, cands) if ms is not None], key=lambda x: x[0])
+            if ok:
+                return ok[0][1]
+    except Exception:
+        pass
+    return CF_SERVER
+
+
+def measure_ping(n=10, report=None, srv=None):
+    s = srv or CF_SERVER
+    c = _conn(s)
     times = []
     try:
-        c.request("GET", "/__down?bytes=0", headers=HDRS); c.getresponse().read()   # abre a conexão
+        c.request("GET", s["ping_path"], headers=HDRS); c.getresponse().read()   # abre a conexão
         for _ in range(n):
             t = time.perf_counter()
-            c.request("GET", "/__down?bytes=0", headers=HDRS); c.getresponse().read()
+            c.request("GET", s["ping_path"], headers=HDRS); c.getresponse().read()
             ms = (time.perf_counter() - t) * 1000
             times.append(ms)
             if report:
@@ -699,8 +780,9 @@ def measure_ping(n=10, report=None):
     return statistics.median(times), jitter
 
 
-def _run_transfer(kind, seconds, workers, report):
+def _run_transfer(kind, seconds, workers, report, srv=None):
     """Baixa ou envia dados por alguns segundos e informa a velocidade (Mbps) a cada 0,25 s."""
+    s = srv or CF_SERVER
     total = [0]
     lock = threading.Lock()
     stop = time.perf_counter() + seconds
@@ -708,11 +790,17 @@ def _run_transfer(kind, seconds, workers, report):
 
     def worker():
         while time.perf_counter() < stop:
-            c = _conn(timeout=15)
+            c = _conn(s, timeout=15)
             try:
                 if kind == "down":
-                    c.request("GET", "/__down?bytes=50000000", headers=HDRS)
+                    sep = "&" if "?" in s["down_path"] else "?"
+                    path = s["down_path"] if s.get("is_cf") else f"{s['down_path']}{sep}r={random.random()}"
+                    c.request("GET", path, headers=HDRS)
                     r = c.getresponse()
+                    if r.status != 200:
+                        r.read()
+                        time.sleep(.2)
+                        continue
                     while time.perf_counter() < stop:
                         b = r.read(65536)
                         if not b:
@@ -720,8 +808,8 @@ def _run_transfer(kind, seconds, workers, report):
                         with lock:
                             total[0] += len(b)
                 else:
-                    size = 20_000_000
-                    c.putrequest("POST", "/__up")
+                    size = 20_000_000 if s.get("is_cf") else 8_000_000
+                    c.putrequest("POST", s["up_path"])
                     for k, v in HDRS.items():
                         c.putheader(k, v)
                     c.putheader("Content-Type", "application/octet-stream")
@@ -1038,15 +1126,31 @@ class Api:
         def run():
             res = {}
             try:
+                self._push("onSpeed", dict(phase="find"))
+                srv = pick_speed_server()
+                self._push("onSpeed", dict(phase="server", server=srv["label"]))
                 self._push("onSpeed", dict(phase="ping"))
-                ping, jitter = measure_ping(
-                    report=lambda ms, jit: self._push("onSpeed", dict(phase="ping", ping=ms, jitter=jit))
-                )
-                res.update(ping=ping, jitter=jitter)
+                try:
+                    ping, jitter = measure_ping(
+                        report=lambda ms, jit: self._push("onSpeed", dict(phase="ping", ping=ms, jitter=jit)),
+                        srv=srv,
+                    )
+                except Exception:
+                    srv = CF_SERVER
+                    self._push("onSpeed", dict(phase="server", server=srv["label"]))
+                    ping, jitter = measure_ping(
+                        report=lambda ms, jit: self._push("onSpeed", dict(phase="ping", ping=ms, jitter=jit)),
+                        srv=srv,
+                    )
+                res.update(ping=ping, jitter=jitter, server=srv["label"])
                 self._push("onSpeed", dict(phase="ping", done=True, ping=ping, jitter=jitter))
                 for kind, key, workers in (("down", "download", 4), ("up", "upload", 3)):
                     rep = lambda m, p, k=key: self._push("onSpeed", dict(phase=k, mbps=m, progress=p))
-                    val = _run_transfer(kind, 8 if kind == "down" else 7, workers, rep)
+                    val = _run_transfer(kind, 8 if kind == "down" else 7, workers, rep, srv=srv)
+                    if val <= 0.05 and not srv.get("is_cf"):
+                        srv = CF_SERVER
+                        self._push("onSpeed", dict(phase="server", server=srv["label"] + " (reserva)"))
+                        val = _run_transfer(kind, 8 if kind == "down" else 7, workers, rep, srv=srv)
                     res[key] = val
                     self._push("onSpeed", dict(phase=key, done=True, mbps=val))
                 self._push("onSpeed", dict(phase="end", **res))
