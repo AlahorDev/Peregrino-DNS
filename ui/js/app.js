@@ -7,7 +7,20 @@ const SFX = { aplicar: new Audio('sons/aplicar.mp3'), limpar: new Audio('sons/li
 function sfx(n) { try { const a = SFX[n]; a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }
 const api = () => window.pywebview.api;
 const S = { servers: [], res: {}, sel: null, testing: false, searching: false, active: [],
-  v6: false, custom: false, applyAfter: false, info: {}, done: 0 };
+  v6: false, custom: false, applyAfter: false, info: {}, done: 0,
+  filter: 'todos', enc: false, encOn: [], testList: [] };
+// tipos de proteção (o mesmo do Python)
+const TAGS = { seguranca: 'segurança', anuncios: 'sem anúncios', familia: 'bloqueia +18' };
+const HINTS = {
+  todos: '',
+  livre: 'DNS sem filtro nenhum: só resolvem os endereços, o mais rápido possível.',
+  seguranca: 'Bloqueiam vírus, golpes e sites falsos. O primário e o secundário serão os dois desse tipo.',
+  anuncios: 'Bloqueiam anúncios e rastreadores (e também golpes). Alguns sites podem mudar um pouco.',
+  familia: 'Bloqueiam sites adultos (+18) e golpes. O primário e o secundário serão os dois de família, para não ter brecha.'
+};
+const PROTECT = ['seguranca', 'anuncios', 'familia'];
+const inFilter = s => S.filter === 'todos' || s.cat === S.filter;
+const visible = () => S.servers.filter(inFilter);
 
 const fmt = ms => ms < 10 ? ms.toFixed(1) + ' ms' : Math.round(ms) + ' ms';
 const color = ms => ms == null ? 'var(--red)' : ms < 30 ? 'var(--green)' : ms < 80 ? 'var(--yellow)' : 'var(--red)';
@@ -36,14 +49,16 @@ function confirmBox(title, msg, okText = 'Confirmar') {
 function rowHTML(s) {
   const ips = s.primary + (s.secondary ? ' / ' + s.secondary : '');
   return `<span class="dot"></span>
-    <span class="name">${esc(s.name)}${s.custom ? '<small>salvo</small>' : ''}<span class="tag">mais rápido</span>${s.trusted ? '' : '<span class="warn" title="Servidor encontrado na internet. Não sabemos quem cuida dele.">não verificado</span>'}</span>
+    <span class="name">${esc(s.name)}${s.custom ? '<small>salvo</small>' : ''}${TAGS[s.cat] ? `<span class="ctag c-${s.cat}">${TAGS[s.cat]}</span>` : ''}<span class="tag">mais rápido</span>${s.trusted ? '' : '<span class="warn" title="Servidor encontrado na internet. Não sabemos quem cuida dele.">não verificado</span>'}</span>
     <span class="ips">${esc(ips)}</span>
     <span class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b82f6"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>Ativo</span>
     <span class="mbar"><i></i></span><span class="ms">—</span>`;
 }
 function render() {
   const list = $('list'); list.innerHTML = '';
-  for (const s of S.servers) {
+  const vis = visible();
+  if (!vis.length) list.innerHTML = '<div class="empty">Nenhum servidor desse tipo na lista. Clique em “Buscar novos DNS” para procurar mais.</div>';
+  for (const s of vis) {
     const el = document.createElement('div'); el.className = 'row'; el.dataset.ip = s.primary;
     el.innerHTML = rowHTML(s);
     el.onclick = () => select(s.primary);
@@ -52,7 +67,8 @@ function render() {
     list.appendChild(el);
     paint(s.primary);
   }
-  $('count').textContent = `(${S.servers.length} servidores)`;
+  $('count').textContent = S.filter === 'todos' ? `(${S.servers.length} servidores)` : `(${vis.length} de ${S.servers.length})`;
+  markLeader();
   if (S.sel) select(S.sel, false);
   markActive();
 }
@@ -79,6 +95,10 @@ function paint(ip) {
   i.style.background = c;
   i.style.width = v.avg == null ? '100%' : Math.min(100, Math.max(10, v.avg / worst() * 100)) + '%';
   ms.textContent = v.avg == null ? 'falhou' : fmt(v.avg); ms.style.color = c;
+  const part = x => x == null ? 'sem resposta' : fmt(x);
+  ms.title = v.cached !== undefined
+    ? `Sites populares: ${part(v.cached)}\nNomes novos: ${part(v.uncached)}\nEndereços .com: ${part(v.dotcom)}` +
+      (v.fails ? `\n${v.fails} de ${v.total} consultas sem resposta` : '') : '';
 }
 function markActive() {
   document.querySelectorAll('.row').forEach(r =>
@@ -86,7 +106,7 @@ function markActive() {
 }
 // reordena com animação (FLIP)
 function sortAnimated() {
-  const list = $('list'), rows = [...list.children];
+  const list = $('list'), rows = [...list.querySelectorAll('.row')];
   const first = new Map(rows.map(r => [r, r.getBoundingClientRect().top]));
   rows.forEach(r => r.getAnimations().forEach(a => { if (a.effect && a.effect.getKeyframes().some(k => k.transform)) a.cancel(); }));
   S.servers.sort((a, b) => {
@@ -94,7 +114,7 @@ function sortAnimated() {
     const x = A && A.avg != null ? A.avg : 1e9, y = B && B.avg != null ? B.avg : 1e9;
     return x - y;
   });
-  for (const s of S.servers) list.appendChild(rowOf(s.primary));
+  for (const s of S.servers) { const r = rowOf(s.primary); if (r) list.appendChild(r); }
   for (const r of rows) {
     const d = first.get(r) - r.getBoundingClientRect().top;
     if (!d) continue;
@@ -108,7 +128,7 @@ function sortAnimated() {
 let leaderIp = null;
 function markLeader() {
   document.querySelectorAll('.row.lead').forEach(r => r.classList.remove('lead'));
-  const top = S.servers.find(s => S.res[s.primary] && S.res[s.primary].avg != null);
+  const top = visible().find(s => S.res[s.primary] && S.res[s.primary].avg != null);
   if (!top) { leaderIp = null; return; }
   const r = rowOf(top.primary); if (!r) return;
   r.classList.add('lead');
@@ -135,20 +155,22 @@ function hero(title, sub, big, prog, good = false) {
 /* ---------- teste ---------- */
 async function startTest(applyAfter = false) {
   if (S.testing) return;
+  S.testList = visible();
+  if (!S.testList.length) return toast('Não tem nenhum servidor desse tipo na lista.', 'warn');
   S.testing = true; S.applyAfter = applyAfter; S.done = 0;
   $('bTest').disabled = true; $('bTest').querySelector('span:not(.ico)').textContent = 'Testando…';
-  for (const s of S.servers) { S.res[s.primary] = 'loading'; paint(s.primary); }
+  for (const s of S.testList) { S.res[s.primary] = 'loading'; paint(s.primary); }
   leaderIp = null; document.querySelectorAll('.row.lead').forEach(r => r.classList.remove('lead'));
   $('list').scrollTo({ top: 0, behavior: 'smooth' });
   Sky.set('test');
-  hero(`Em voo… 0 de ${S.servers.length} servidores`, 'Medindo o tempo de resposta de cada DNS', '0%', 0);
-  status('Testando todos os servidores… leva alguns segundos.');
-  const ok = await api().start_test(S.servers.map(s => s.primary));
+  hero(`Em voo… 0 de ${S.testList.length} servidores`, 'Medindo sites populares, nomes novos e endereços .com', '0%', 0);
+  status('Testando os servidores… leva alguns segundos.');
+  const ok = await api().start_test(S.testList.map(s => s.primary));
   if (!ok) { S.testing = false; $('bTest').disabled = false; $('bTest').querySelector('span:not(.ico)').textContent = 'Testar DNS'; }
 }
 function onResult(r) {
   S.res[r.ip] = r; S.done++;
-  const n = S.servers.length, p = S.done / n;
+  const n = S.testList.length || S.servers.length, p = Math.min(1, S.done / n);
   hero(`Em voo… ${S.done} de ${n} servidores`, null, Math.round(p * 100) + '%', p);
   for (const ip in S.res) if (S.res[ip] !== 'loading') paint(ip);
   liveSort();
@@ -159,7 +181,7 @@ async function onTestDone() {
   Sky.set('leave');
   clearTimeout(sortTimer); sortTimer = null;
   sortAnimated();
-  const best = S.servers.find(s => S.res[s.primary] && S.res[s.primary].avg != null);
+  const best = visible().find(s => S.res[s.primary] && S.res[s.primary].avg != null);
   if (!best) {
     hero('Nenhum servidor respondeu', 'Verifique sua conexão com a internet', '—', 1);
     status('Nenhum servidor respondeu.'); setNet(null); return;
@@ -185,11 +207,24 @@ async function needAdmin() {
     api().relaunch_admin();
 }
 // DNS sem secundário: usa o próximo mais rápido do teste como reserva
+// (num DNS com proteção, a reserva tem que ter a mesma proteção, senão vira brecha)
 function backupFor(s) {
-  const tested = S.servers.filter(x => x.trusted && x.primary !== s.primary && S.res[x.primary] && S.res[x.primary].avg != null)
+  const same = PROTECT.includes(s.cat);
+  const pool = S.servers.filter(x => x.trusted && x.primary !== s.primary && (!same || x.cat === s.cat));
+  const tested = pool.filter(x => S.res[x.primary] && S.res[x.primary].avg != null)
     .sort((a, b) => S.res[a.primary].avg - S.res[b.primary].avg);
-  if (tested.length) return { ip: tested[0].primary, name: tested[0].name };
+  const pick = (S.enc && s.doh && tested.find(x => x.doh)) || tested[0] || (same ? pool[0] : null);
+  if (pick) return { ip: pick.primary, name: pick.name };
+  if (same) return { ip: '', name: 'nenhum' };
   return s.primary === '1.1.1.1' ? { ip: '8.8.8.8', name: 'Google' } : { ip: '1.1.1.1', name: 'Cloudflare' };
+}
+// avisa como ficou a criptografia depois de trocar
+function encNote(r) {
+  if (!r || !r.encrypt_wanted || !r.doh_supported) return '';
+  if (r.enc && r.enc.length === r.addrs.length) return ' · criptografado';
+  if (r.enc && r.enc.length) return ' · criptografado em parte';
+  setTimeout(() => toast('Esse servidor não tem DNS criptografado, então ficou sem criptografia.', 'warn'), 400);
+  return '';
 }
 
 /* ---------- menu do botão direito ---------- */
@@ -252,10 +287,10 @@ async function applyDNS(skipWarn = false) {
       'Aplicar mesmo assim')) return;
   }
   let sec = s.secondary || '', note = '';
-  if (!sec) { const b = backupFor(s); sec = b.ip; note = ` (secundário reserva: ${b.name})`; }
-  const r = await api().apply($('adapter').value, s.name, s.primary, sec, S.v6);
+  if (!sec) { const b = backupFor(s); sec = b.ip; note = b.ip ? ` (secundário reserva: ${b.name})` : ''; }
+  const r = await api().apply($('adapter').value, s.name, s.primary, sec, S.v6, S.enc);
   if (r.need_admin) return needAdmin();
-  if (r.ok) { sfx('aplicar'); toast(`DNS trocado para ${s.name}${note}`, 'ok'); status(`✔ DNS trocado para ${s.name} (${r.addrs.join('  ')})`); }
+  if (r.ok) { sfx('aplicar'); toast(`DNS trocado para ${s.name}${note}${encNote(r)}`, 'ok'); status(`✔ DNS trocado para ${s.name} (${r.addrs.join('  ')})`); }
   else toast('Não consegui trocar o DNS: ' + (r.error || 'erro desconhecido'), 'err');
   refreshCurrent();
 }
@@ -263,27 +298,86 @@ async function applyDNS(skipWarn = false) {
 const provider = s => s.name.split(' (')[0].split(' ')[0].toLowerCase();
 // combinação automática: o mais rápido de primário + o mais rápido de OUTRA empresa de secundário
 async function applyBestCombo() {
-  const ranked = S.servers.filter(s => s.trusted && S.res[s.primary] && S.res[s.primary].avg != null)
+  // em "Todos" o automático não escolhe DNS de família (bloquearia sites sem a pessoa pedir)
+  const ranked = visible().filter(s => s.trusted && S.res[s.primary] && S.res[s.primary].avg != null &&
+      (S.filter !== 'todos' || s.cat !== 'familia'))
     .sort((a, b) => S.res[a.primary].avg - S.res[b.primary].avg);
   if (!ranked.length) return toast('Nenhum servidor confiável respondeu.', 'warn');
-  const p = ranked[0], q = ranked.find(s => provider(s) !== provider(p));
+  const p = ranked[0];
+  const others = ranked.filter(s => provider(s) !== provider(p));
+  const q = (S.enc && p.doh && others.find(s => s.doh)) || others[0];
   const sec = q ? q.primary : (p.secondary || '');
-  const r = await api().apply($('adapter').value, p.name, p.primary, sec, S.v6);
+  const r = await api().apply($('adapter').value, p.name, p.primary, sec, S.v6, S.enc);
   if (r.need_admin) return needAdmin();
   if (r.ok) {
     sfx('aplicar'); select(p.primary);
     const txt = q ? `${p.name} (${fmt(S.res[p.primary].avg)}) + ${q.name} (${fmt(S.res[q.primary].avg)})` : p.name;
-    toast(`DNS combinado aplicado: ${txt}`, 'ok');
+    toast(`DNS combinado aplicado: ${txt}${encNote(r)}`, 'ok');
     status(`✔ Primário: ${p.name} ${p.primary}${q ? `  ·  Secundário: ${q.name} ${q.primary}` : ''}`);
     hero(`Aplicado: ${p.name} + ${q ? q.name : 'reserva'}`, `Primário ${p.primary} · Secundário ${sec}`, null, null);
   } else toast('Não consegui trocar o DNS: ' + (r.error || 'erro desconhecido'), 'err');
   refreshCurrent();
 }
 async function resetDNS() {
+  $('mRestore').classList.remove('show');
   if (!S.info.windows) return toast('Só funciona no Windows.', 'warn');
   const r = await api().reset($('adapter').value);
   if (r.need_admin) return needAdmin();
-  r.ok ? toast('DNS voltou para o automático.', 'ok') : toast('Erro: ' + r.error, 'err');
+  r.ok ? (sfx('aplicar'), toast('DNS voltou para o automático.', 'ok')) : toast('Erro: ' + r.error, 'err');
+  refreshCurrent();
+}
+async function openRestore() {
+  if (!S.info.windows) return toast('Só funciona no Windows.', 'warn');
+  const info = await api().original_info($('adapter').value);
+  const b = $('rOrig'), t = $('rOrigTxt');
+  if (info.exists) {
+    b.disabled = false;
+    t.textContent = info.items.map(i => (info.items.length > 1 ? i.adapter + ': ' : '') + i.text).join(' · ') +
+      (info.items[0].saved ? `  (guardado em ${info.items[0].saved})` : '');
+  } else {
+    b.disabled = true;
+    t.textContent = 'Ainda não guardei: ele é guardado sozinho na primeira vez que você troca o DNS pelo Peregrino.';
+  }
+  $('mRestore').classList.add('show');
+}
+async function restoreDNS() {
+  $('mRestore').classList.remove('show');
+  const r = await api().restore($('adapter').value);
+  if (r.need_admin) return needAdmin();
+  if (r.ok) { sfx('aplicar'); toast('DNS original restaurado.' + (r.missing && r.missing.length ? ` (sem cópia de: ${r.missing.join(', ')})` : ''), 'ok'); }
+  else toast('Não consegui restaurar: ' + (r.error || 'erro'), 'err');
+  refreshCurrent();
+}
+
+/* ---------- filtros de proteção ---------- */
+function setFilter(f, save = true) {
+  if (S.testing) return toast('Espere o teste terminar para trocar o filtro.', 'warn');
+  S.filter = f;
+  document.querySelectorAll('#chips [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  const h = $('fhint'); h.textContent = HINTS[f] || ''; h.className = 'fhint' + (HINTS[f] ? ' show c-' + f : '');
+  render();
+  if (save) {
+    api().save_setting('filter', f);
+    if (f === 'familia') toast('Dica: para ninguém conseguir burlar, coloque esse DNS também no roteador da casa.', 'info');
+  }
+}
+
+/* ---------- criptografia ---------- */
+function paintEnc() { $('tEnc').classList.toggle('on', S.enc); }
+async function toggleEnc() {
+  if (!S.info.doh_supported) return toast('A criptografia de DNS do Windows só existe no Windows 11.', 'warn');
+  S.enc = !S.enc; paintEnc();
+  if (!S.info.admin) {
+    await api().save_setting('encrypt', S.enc);
+    return toast(S.enc ? 'Criptografia ligada: vale na próxima vez que trocar o DNS.' : 'Criptografia desligada.', 'info');
+  }
+  const r = await api().set_encryption($('adapter').value, S.enc);
+  if (r.need_admin) return needAdmin();
+  if (!r.ok) toast('Não consegui mudar a criptografia: ' + (r.error || 'erro'), 'err');
+  else if (!r.applied) toast(S.enc ? 'Criptografia ligada: vale quando você aplicar um DNS.' : 'Criptografia desligada.', 'info');
+  else if (S.enc) r.enc.length ? (sfx('aplicar'), toast('Pronto! Seu DNS agora está criptografado.', 'ok'))
+    : toast('O DNS atual não tem versão criptografada. Escolha outro, como Cloudflare, Google, Quad9 ou AdGuard.', 'warn');
+  else toast('Criptografia desligada.', 'info');
   refreshCurrent();
 }
 async function flushDNS() {
@@ -462,9 +556,11 @@ async function refreshCurrent() {
   if (!S.info.windows) return;
   const a = $('adapter').value;
   if (!a || a === 'Nenhuma placa conectada') { $('cur').textContent = '—'; return; }
-  S.active = await api().current(a);
+  const info = api().current_info ? await api().current_info(a) : { addrs: await api().current(a), enc: [] };
+  S.active = info.addrs || []; S.encOn = info.enc || [];
   const v4 = S.active.filter(x => !x.includes(':'));
   $('cur').textContent = (v4.length ? v4 : S.active).join(', ') || 'automático';
+  $('curLock').classList.toggle('on', S.encOn.length > 0);
   markActive();
 }
 
@@ -480,23 +576,35 @@ function onUpdate(info) {
   btn.classList.add('has-update');
   toast(`Nova versão disponível${ver}! Clique no botão verde para atualizar direto.`, 'ok');
 }
+function updDialog(title, msg, pct, kind) {
+  $('mUpdate').classList.add('show');
+  if (title != null) $('uT').textContent = title;
+  if (msg != null) $('uM').textContent = msg;
+  if (pct != null) { $('uFill').style.width = pct + '%'; $('uPct').textContent = pct + '%'; }
+  const bar = $('uFill').parentElement;
+  bar.classList.toggle('ok', kind === 'ok'); bar.classList.toggle('err', kind === 'err');
+  $('uAct').style.display = kind ? '' : 'none';
+  $('uPct').style.display = kind ? 'none' : '';
+}
 function onUpdateProgress(p) {
   const btn = $('bUpdate');
   if (!btn) return;
   if (p.error) {
     btn.disabled = false; btn.classList.remove('spin');
     $('updTxt').textContent = `Atualizar para ${updateInfo ? updateInfo.version : 'nova versão'}`;
-    toast('Não consegui baixar a atualização: ' + p.error, 'err');
+    updDialog('Não deu para atualizar', 'Motivo: ' + p.error + '. Tente de novo daqui a pouco.', 100, 'err');
     return;
   }
   if (p.done) {
     btn.classList.remove('spin');
-    $('updTxt').textContent = 'Abrindo instalador…';
-    toast('Download concluído! Abrindo o instalador para atualizar…', 'ok');
+    $('updTxt').textContent = 'Instalando…';
+    updDialog('Instalando a nova versão', 'O Peregrino vai fechar e abrir de novo sozinho em alguns segundos.', 100);
+    $('uPct').textContent = 'Instalando…';
     return;
   }
   if (typeof p.pct === 'number') {
     $('updTxt').textContent = `Baixando… ${p.pct}%`;
+    updDialog(null, 'Baixando e conferindo a nova versão…', p.pct);
   }
 }
 async function clickUpdate() {
@@ -505,7 +613,7 @@ async function clickUpdate() {
   if (updateInfo && updateInfo.available) {
     btn.disabled = true; btn.classList.add('spin');
     $('updTxt').textContent = 'Baixando… 0%';
-    toast(`Baixando Peregrino DNS ${updateInfo.version}…`, 'info');
+    updDialog(`Atualizando para ${updateInfo.version}`, 'Baixando e conferindo a nova versão…', 0);
     if (window.pywebview && window.pywebview.api && window.pywebview.api.install_update) {
       await api().install_update(updateInfo.version, updateInfo.url || '');
     }
@@ -518,8 +626,8 @@ async function clickUpdate() {
     if (r && r.available) {
       onUpdate(r);
     } else if (r && r.ok) {
-      $('updTxt').textContent = 'Atualizado (' + (S.info.version || 'v2.1') + ')';
-      toast(`Você já está na versão mais recente (${S.info.version || 'v2.1'}).`, 'ok');
+      $('updTxt').textContent = 'Atualizado (' + (S.info.version || 'v2.2') + ')';
+      toast(`Você já está na versão mais recente (${S.info.version || 'v2.2'}).`, 'ok');
       setTimeout(() => { if (!updateInfo) $('updTxt').textContent = 'Verificar atualizações'; }, 3500);
     } else {
       $('updTxt').textContent = 'Verificar atualizações';
@@ -543,12 +651,21 @@ async function boot() {
   S.servers = S.info.servers;
   $('ver').textContent = S.info.version;
   if ($('crVer')) $('crVer').textContent = S.info.version;
-  if ($('abVer')) $('abVer').textContent = String(S.info.version || '2.1').replace(/^v/i, '');
+  if ($('abVer')) $('abVer').textContent = String(S.info.version || '2.2').replace(/^v/i, '');
   const pill = $('adminPill');
   if (!S.info.windows) { pill.className = 'pill off'; pill.querySelector('span').textContent = 'Troca de DNS só no Windows'; }
   else if (S.info.admin) { pill.className = 'pill ok'; pill.querySelector('span').textContent = 'Modo administrador'; }
   else { pill.className = 'pill warn'; pill.querySelector('span').textContent = 'Reabrir como administrador'; pill.onclick = () => api().relaunch_admin(); }
-  render();
+  if (S.info.updated) {
+    updDialog('Atualizado com sucesso!', `Você já está usando o Peregrino DNS ${S.info.updated}.`, 100, 'ok');
+    setTimeout(ding, 300);
+  }
+  $('mUpdate').onclick = e => { if ((e.target.id === 'mUpdate' && $('uAct').style.display !== 'none') || e.target.hasAttribute('data-close')) $('mUpdate').classList.remove('show'); };
+  const st = S.info.settings || {};
+  S.enc = !!st.encrypt && !!S.info.doh_supported; paintEnc();
+  if (!S.info.doh_supported) { $('tEnc').classList.add('na'); $('tEnc').title = 'A criptografia de DNS do Windows só existe no Windows 11.'; }
+  document.querySelectorAll('#chips [data-f]').forEach(b => b.onclick = () => setFilter(b.dataset.f));
+  setFilter(st.filter || 'todos', false);
   status('Clique em “Testar DNS” para começar.');
   $('bTest').onclick = () => startTest();
   $('bFast').onclick = () => { S.custom = false; $('tCustom').classList.remove('on'); $('custom').classList.add('off'); startTest(true); };
@@ -556,7 +673,10 @@ async function boot() {
   $('bNet').onclick = openSpeed; $('spGo').onclick = startSpeed; gInit(); gLoop();
   $('mSpeed').onclick = e => { if (e.target.id === 'mSpeed' || e.target.hasAttribute('data-close')) $('mSpeed').classList.remove('show'); };
   $('bFlush').onclick = flushDNS;
-  $('bReset').onclick = resetDNS;
+  $('bReset').onclick = openRestore;
+  $('rOrig').onclick = restoreDNS; $('rAuto').onclick = resetDNS;
+  $('mRestore').onclick = e => { if (e.target.id === 'mRestore' || e.target.hasAttribute('data-close')) $('mRestore').classList.remove('show'); };
+  $('tEnc').onclick = toggleEnc;
   $('bSearch').onclick = searchDNS;
   $('bAdd').onclick = openAdd;
   $('bRemove').onclick = removeSel;
@@ -582,6 +702,7 @@ async function boot() {
       closeCtx();
       $('mAbout').classList.remove('show');
       $('mAdd').classList.remove('show');
+      $('mRestore').classList.remove('show');
       if (!SP.running) $('mSpeed').classList.remove('show');
     }
   });

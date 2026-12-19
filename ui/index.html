@@ -12,7 +12,7 @@
   <aside class="side">
     <div class="logo">
       <img src="imagens/logo.png" alt="" style="width:40px;height:40px;filter:drop-shadow(0 0 8px #8b5cf699)">
-      <h1>Peregrino DNS</h1><span class="badge" id="ver">v2.1</span>
+      <h1>Peregrino DNS</h1><span class="badge" id="ver">v2.2</span>
     </div>
     <nav class="nav">
       <div class="grp">Testes</div>
@@ -21,7 +21,7 @@
       <button id="bNet" class="ic-sky"><span class="ico"><svg viewBox="0 0 24 24"><path d="M2.5 9a14.5 14.5 0 0 1 19 0"/><path d="M5.8 12.6a10 10 0 0 1 12.4 0"/><path d="M9.2 16.1a5.2 5.2 0 0 1 5.6 0"/><circle cx="12" cy="19.5" r="1.4" fill="currentColor" stroke="none"/></svg></span><span>Teste de internet</span></button>
       <div class="grp">Meu DNS</div>
       <button id="bApply" class="ic-green"><span class="ico"><svg viewBox="0 0 24 24"><path class="du" d="M12 2.8l7.5 3v5.7c0 4.8-3.2 8.9-7.5 10.2-4.3-1.3-7.5-5.4-7.5-10.2V5.8z"/><path d="M12 2.8l7.5 3v5.7c0 4.8-3.2 8.9-7.5 10.2-4.3-1.3-7.5-5.4-7.5-10.2V5.8z"/><path d="M8.8 12.2l2.3 2.3 4.3-4.6"/></svg></span><span>Aplicar DNS</span></button>
-      <button id="bReset" class="ic-indigo"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6.1L3.5 8.4"/><path d="M3.5 3.8v4.6h4.6"/></svg></span><span>Voltar ao automático</span></button>
+      <button id="bReset" class="ic-indigo"><span class="ico"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6.1L3.5 8.4"/><path d="M3.5 3.8v4.6h4.6"/></svg></span><span>Restaurar DNS</span></button>
       <button id="bFlush" class="ic-violet"><span class="ico"><svg viewBox="0 0 24 24"><path class="du" d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z"/><path d="M18.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/><path d="M6 16.5l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z"/></svg></span><span>Limpar cache DNS</span></button>
       <div class="grp">Lista</div>
       <button id="bSearch" class="ic-blue"><span class="ico"><svg viewBox="0 0 24 24"><circle class="du" cx="10.8" cy="10.8" r="6.8"/><circle cx="10.8" cy="10.8" r="6.8"/><path d="M20.2 20.2l-4.4-4.4"/><path d="M8.5 10.8h4.6M10.8 8.5v4.6"/></svg></span><span>Buscar novos DNS</span></button>
@@ -33,7 +33,7 @@
     <div class="pill off" id="adminPill"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke="#0e2a1b" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Carregando…</span></div>
     <footer class="credits">
       <div class="cr-top">
-        <span class="cr-app">Peregrino DNS <b id="crVer">v2.1</b></span>
+        <span class="cr-app">Peregrino DNS <b id="crVer">v2.2</b></span>
         <button class="about-btn" id="bAbout" title="Sobre o Peregrino DNS"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8.5" r=".7" fill="currentColor" stroke="none"/></svg><span>Sobre</span></button>
       </div>
       <div class="cr-bot">
@@ -50,8 +50,9 @@
       <div class="select"><select id="adapter"><option>Todas as placas de rede</option></select></div>
       <button class="iconbtn" id="bRefresh" title="Atualizar"><svg viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6.1L20.5 8.4"/><path d="M20.5 3.8v4.6h-4.6"/></svg></button>
       <div class="vsep"></div>
-      <div class="current"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M3.4 12h17.2"/><path d="M12 3.2a13 13 0 0 1 0 17.6M12 3.2a13 13 0 0 0 0 17.6"/></svg>DNS atual: <b id="cur">—</b></div>
+      <div class="current"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M3.4 12h17.2"/><path d="M12 3.2a13 13 0 0 1 0 17.6M12 3.2a13 13 0 0 0 0 17.6"/></svg>DNS atual: <b id="cur">—</b><span class="lock" id="curLock" title="Seu DNS está criptografado: a operadora não vê os sites que você acessa"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span class="lt">criptografado</span></span></div>
       <div class="space"></div>
+      <div class="toggle" id="tEnc" title="Esconde da operadora os sites que você acessa (DNS por HTTPS do Windows 11)"><svg class="tico" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><span>Criptografar</span><div class="switch"></div></div>
       <div class="toggle" id="tV6"><span>IPv6</span><div class="switch"></div></div>
     </header>
 
@@ -64,7 +65,16 @@
         <div class="bar"><div class="fill" id="hFill"></div></div>
       </div>
 
-      <div class="listhead"><h2>Servidores DNS disponíveis</h2><span id="count"></span></div>
+      <div class="listhead"><h2>Servidores DNS</h2>
+        <div class="chips" id="chips">
+          <button data-f="todos" class="on">Todos</button>
+          <button data-f="livre"><i class="cd c-livre"></i>Sem filtro</button>
+          <button data-f="seguranca"><i class="cd c-seguranca"></i>Segurança</button>
+          <button data-f="anuncios"><i class="cd c-anuncios"></i>Sem anúncios</button>
+          <button data-f="familia"><i class="cd c-familia"></i>Família · bloqueia +18</button>
+        </div>
+        <span id="count"></span></div>
+      <div class="fhint" id="fhint"></div>
       <div class="list" id="list"></div>
 
       <div class="custom off" id="custom">
@@ -130,6 +140,21 @@
   <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn blue" id="aOk">Adicionar</button></div>
 </div></div>
 
+<div class="modal" id="mRestore"><div class="dialog">
+  <h3>Restaurar DNS</h3><p>Para onde você quer voltar?</p>
+  <button class="opt" id="rOrig"><b>DNS original</b><small id="rOrigTxt">…</small></button>
+  <button class="opt" id="rAuto"><b>Automático</b><small>O DNS que a operadora ou o roteador entrega (DHCP).</small></button>
+  <div class="actions"><button class="btn" data-close>Cancelar</button></div>
+</div></div>
+
+<div class="modal" id="mUpdate"><div class="dialog upd">
+  <h3 id="uT">Atualizando o Peregrino DNS</h3>
+  <p id="uM">Baixando a nova versão…</p>
+  <div class="ubar"><i id="uFill"></i></div>
+  <div class="upct" id="uPct">0%</div>
+  <div class="actions" id="uAct" style="display:none"><button class="btn blue" data-close>Fechar</button></div>
+</div></div>
+
 <div class="modal" id="mConfirm"><div class="dialog">
   <h3 id="cfT"></h3><p id="cfM"></p>
   <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn blue" id="cfOk">Confirmar</button></div>
@@ -141,7 +166,7 @@
       <img src="imagens/logo.png" alt="">
       <div>
         <h3>Peregrino DNS</h3>
-        <span class="ab-ver">Versão <b id="abVer">2.1</b></span>
+        <span class="ab-ver">Versão <b id="abVer">2.2</b></span>
       </div>
     </div>
     <button class="x" data-close title="Fechar">×</button>

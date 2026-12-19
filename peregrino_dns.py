@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.1 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.2 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -29,7 +29,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.1"
+VERSION = "v2.2"
 GITHUB_REPO = "edmilson2016/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
@@ -100,6 +100,9 @@ IPV6 = {
     "OpenDNS": ("2620:119:35::35", "2620:119:53::53"),
     "AdGuard (bloqueia anuncios)": ("2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"),
     "AdGuard (familia)": ("2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff"),
+    "CleanBrowsing (familia)": ("2a0d:2a00:1::", "2a0d:2a00:2::"),
+    "CleanBrowsing (adulto)": ("2a0d:2a00:1::1", "2a0d:2a00:2::1"),
+    "CleanBrowsing (seguranca)": ("2a0d:2a00:1::2", "2a0d:2a00:2::2"),
 }
 ALL_ADAPTERS = "Todas as placas de rede"
 
@@ -114,13 +117,58 @@ DEFAULT_SERVERS = [
     ("AdGuard (bloqueia anuncios)", "94.140.14.14", "94.140.15.15"),
     ("AdGuard (familia)", "94.140.14.15", "94.140.15.16"),
     ("CleanBrowsing (seguranca)", "185.228.168.9", "185.228.169.9"),
+    ("CleanBrowsing (familia)", "185.228.168.168", "185.228.169.168"),
     ("Comodo Secure", "8.26.56.26", "8.20.247.20"),
     ("Control D", "76.76.2.0", "76.76.10.0"),
 ]
 
-TEST_DOMAINS = ["google.com", "youtube.com", "facebook.com", "wikipedia.org",
-                "amazon.com", "microsoft.com", "netflix.com", "whatsapp.com"]
-ROUNDS = 3        # quantas vezes consulta cada dominio
+# Tipo de proteção de cada servidor (pelo DNS primário):
+#   livre     = sem filtro nenhum
+#   seguranca = bloqueia vírus, golpes e sites falsos
+#   anuncios  = bloqueia anúncios e rastreadores (e também golpes)
+#   familia   = bloqueia conteúdo adulto (+18), e também golpes
+CATEGORY = {
+    "8.8.8.8": "livre", "1.1.1.1": "livre", "1.1.1.2": "seguranca", "1.1.1.3": "familia",
+    "9.9.9.9": "seguranca", "208.67.222.222": "seguranca", "208.67.222.123": "familia",
+    "94.140.14.14": "anuncios", "94.140.14.15": "familia", "185.228.168.9": "seguranca",
+    "185.228.168.168": "familia", "185.228.168.10": "familia", "8.26.56.26": "seguranca",
+    "76.76.2.0": "livre", "76.76.2.1": "seguranca", "9.9.9.10": "livre", "9.9.9.11": "seguranca",
+    "94.140.14.140": "livre", "208.67.222.2": "livre", "64.6.64.6": "livre", "84.200.69.80": "livre",
+    "76.76.19.19": "anuncios", "149.112.121.10": "livre", "101.101.101.101": "livre",
+    "95.85.95.85": "livre", "74.82.42.42": "livre", "195.46.39.39": "seguranca",
+}
+CATEGORY_NAMES = {"livre": "Sem filtro", "seguranca": "Segurança",
+                  "anuncios": "Sem anúncios", "familia": "Família"}
+
+# Endereço criptografado (DNS por HTTPS) de cada servidor que oferece isso
+_DOH = {
+    "https://dns.google/dns-query": ["8.8.8.8", "8.8.4.4", "2001:4860:4860::8888", "2001:4860:4860::8844"],
+    "https://cloudflare-dns.com/dns-query": ["1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001"],
+    "https://security.cloudflare-dns.com/dns-query": ["1.1.1.2", "1.0.0.2", "2606:4700:4700::1112", "2606:4700:4700::1002"],
+    "https://family.cloudflare-dns.com/dns-query": ["1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003"],
+    "https://dns.quad9.net/dns-query": ["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"],
+    "https://dns10.quad9.net/dns-query": ["9.9.9.10", "149.112.112.10"],
+    "https://dns11.quad9.net/dns-query": ["9.9.9.11", "149.112.112.11"],
+    "https://doh.opendns.com/dns-query": ["208.67.222.222", "208.67.220.220", "2620:119:35::35", "2620:119:53::53"],
+    "https://doh.familyshield.opendns.com/dns-query": ["208.67.222.123", "208.67.220.123"],
+    "https://dns.adguard-dns.com/dns-query": ["94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"],
+    "https://family.adguard-dns.com/dns-query": ["94.140.14.15", "94.140.15.16", "2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff"],
+    "https://unfiltered.adguard-dns.com/dns-query": ["94.140.14.140", "94.140.14.141"],
+    "https://doh.cleanbrowsing.org/doh/security-filter/": ["185.228.168.9", "185.228.169.9", "2a0d:2a00:1::2", "2a0d:2a00:2::2"],
+    "https://doh.cleanbrowsing.org/doh/family-filter/": ["185.228.168.168", "185.228.169.168", "2a0d:2a00:1::", "2a0d:2a00:2::"],
+    "https://doh.cleanbrowsing.org/doh/adult-filter/": ["185.228.168.10", "185.228.169.11", "2a0d:2a00:1::1", "2a0d:2a00:2::1"],
+    "https://freedns.controld.com/p0": ["76.76.2.0", "76.76.10.0"],
+    "https://freedns.controld.com/p1": ["76.76.2.1", "76.76.10.1"],
+}
+DOH_TEMPLATES = {ip: tpl for tpl, ips in _DOH.items() for ip in ips}
+
+# Teste em três partes (parecido com os medidores profissionais):
+#   sites guardados = sites populares que o servidor já tem na memória
+#   nomes novos     = nomes que ninguém pediu ainda (o servidor tem que ir buscar)
+#   .com            = o servidor consultando a central dos endereços .com
+CACHED_DOMAINS = ["google.com", "youtube.com", "facebook.com", "wikipedia.org", "microsoft.com", "whatsapp.com"]
+UNCACHED_BASES = ["google.com", "microsoft.com", "wikipedia.org", "amazon.com", "cloudflare.com"]
+ROUNDS = 2        # quantas vezes consulta cada site guardado
 TIMEOUT = 2.0     # segundos ate considerar falha
 
 
@@ -187,20 +235,43 @@ def is_honest(ip):
     return bool(r) and r[0] == 3 and r[1] == 0
 
 
+def _rand_label():
+    return "pg%010x" % random.getrandbits(40)
+
+
+def test_server_detail(ip):
+    """Mede o servidor em três partes e devolve um resumo.
+    A nota final é a média das três partes, piorada se ele deixou consultas sem resposta."""
+    for d in CACHED_DOMAINS:                      # aquece: deixa os sites populares na memória dele
+        dns_query_ms(ip, d, timeout=1.2)
+    parts = {"cached": [], "uncached": [], "dotcom": []}
+    plan = [("cached", d) for _ in range(ROUNDS) for d in CACHED_DOMAINS]
+    plan += [("uncached", f"{_rand_label()}.{b}") for b in random.sample(UNCACHED_BASES, 4)]
+    plan += [("dotcom", f"{_rand_label()}.com") for _ in range(3)]
+    fails = 0
+    for kind, name in plan:
+        t = dns_query_ms(ip, name)
+        if t is None:
+            fails += 1
+        else:
+            parts[kind].append(t)
+    total = len(plan)
+    if not parts["cached"] and not parts["uncached"]:
+        return dict(avg=None, best=None, fails=fails, total=total, cached=None, uncached=None, dotcom=None)
+    mean = {k: (sum(v) / len(v) if v else TIMEOUT * 1000) for k, v in parts.items()}
+    score = (mean["cached"] + mean["uncached"] + mean["dotcom"]) / 3
+    score *= 1 + 1.5 * fails / total
+    best = min(t for v in parts.values() for t in v)
+    return dict(avg=score, best=best, fails=fails, total=total,
+                cached=mean["cached"] if parts["cached"] else None,
+                uncached=mean["uncached"] if parts["uncached"] else None,
+                dotcom=mean["dotcom"] if parts["dotcom"] else None)
+
+
 def test_server(ip):
-    """Testa um servidor e retorna (media_ms, melhor_ms, falhas, total)."""
-    times, fails, total = [], 0, 0
-    for _ in range(ROUNDS):
-        for d in TEST_DOMAINS:
-            total += 1
-            t = dns_query_ms(ip, d)
-            if t is None:
-                fails += 1
-            else:
-                times.append(t)
-    if not times:
-        return None, None, fails, total
-    return sum(times) / len(times), min(times), fails, total
+    """Testa um servidor e retorna (nota_ms, melhor_ms, falhas, total)."""
+    r = test_server_detail(ip)
+    return r["avg"], r["best"], r["fails"], r["total"]
 
 
 def valid_ip(ip):
@@ -217,8 +288,11 @@ def valid_ip(ip):
 #  Funcoes do Windows (PowerShell)
 # --------------------------------------------------------------------------- #
 def powershell(script):
-    cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
-           "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script]
+    # o comando vai "embrulhado" (base64), assim aspas e barras nunca se perdem no caminho
+    import base64
+    full = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $ProgressPreference='SilentlyContinue'; " + script
+    cmd = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+           "-EncodedCommand", base64.b64encode(full.encode("utf-16-le")).decode("ascii")]
     flags = 0x08000000 if IS_WINDOWS else 0   # CREATE_NO_WINDOW
     r = subprocess.run(cmd, capture_output=True, creationflags=flags)
     out = r.stdout.decode("utf-8", errors="replace").strip()
@@ -252,23 +326,244 @@ def _targets(adapter):
     return list_adapters() if adapter == ALL_ADAPTERS else [adapter]
 
 
-def set_dns(adapter, addresses):
-    addrs = ",".join(ps_quote(a) for a in addresses if a)
-    names = ",".join(ps_quote(a) for a in _targets(adapter))
-    return powershell(
-        f"foreach($n in @({names})){{Set-DnsClientServerAddress -InterfaceAlias $n "
-        f"-ServerAddresses ({addrs}) -ErrorAction Stop}}; Clear-DnsClientCache")
+def set_dns(adapter, addresses, encrypt=False):
+    code, err, _ = set_dns_full(adapter, addresses, encrypt)
+    return code, "", err
 
 
 def reset_dns(adapter):
     names = ",".join(ps_quote(a) for a in _targets(adapter))
+    pre = _doh_script(names, []) if doh_supported() else ""
     return powershell(
-        f"foreach($n in @({names})){{Set-DnsClientServerAddress -InterfaceAlias $n "
+        pre + f"foreach($n in @({names})){{Set-DnsClientServerAddress -InterfaceAlias $n "
         f"-ResetServerAddresses -ErrorAction Stop}}; Clear-DnsClientCache")
 
 
 def flush_dns():
     return powershell("Clear-DnsClientCache")
+
+
+# ---------- DNS original (para poder voltar depois) ----------
+BACKUP_FILE = os.path.join(os.path.expanduser("~"), "peregrino_dns_original.json")
+_REG_TCP4 = r"HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces"
+_REG_TCP6 = r"HKLM:\SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters\Interfaces"
+_REG_DOH = r"HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters"
+
+
+def _split_ns(text):
+    return [x for x in re.split(r"[\s,;]+", str(text or "")) if x and valid_ip(x)]
+
+
+def read_dns_config(names):
+    """Lê como cada placa está configurada agora: automático (vazio) ou endereços fixos,
+    e quais endereços estão com criptografia ligada."""
+    if not names:
+        return {}
+    lst = ",".join(ps_quote(n) for n in names)
+    script = (
+        "$r=@{}; foreach($n in @(" + lst + ")){ $a=Get-NetAdapter -Name $n -ErrorAction SilentlyContinue; "
+        "if(-not $a){continue}; $g=$a.InterfaceGuid; "
+        f"$v4=(Get-ItemProperty -Path \"{_REG_TCP4}\\$g\" -Name NameServer -ErrorAction SilentlyContinue).NameServer; "
+        f"$v6=(Get-ItemProperty -Path \"{_REG_TCP6}\\$g\" -Name NameServer -ErrorAction SilentlyContinue).NameServer; "
+        "$doh=@(); foreach($f in 'Doh','Doh6'){ "
+        f"$k=\"{_REG_DOH}\\$g\\DohInterfaceSettings\\$f\"; "
+        "if(Test-Path $k){ Get-ChildItem $k | ForEach-Object { "
+        "$v=(Get-ItemProperty -Path $_.PSPath -Name DohFlags -ErrorAction SilentlyContinue).DohFlags; "
+        "if($v -ne $null){ $doh+=[pscustomobject]@{fam=$f; ip=$_.PSChildName; flags=[int64]$v} } } } }; "
+        "$r[$n]=[pscustomobject]@{guid=\"$g\"; v4=\"$v4\"; v6=\"$v6\"; doh=@($doh)} }; "
+        "$r | ConvertTo-Json -Depth 5 -Compress")
+    code, out, _ = powershell(script)
+    if code != 0 or not out.strip():
+        return {}
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return {}
+    res = {}
+    for name, d in (data or {}).items():
+        doh = d.get("doh") or []
+        if isinstance(doh, dict):
+            doh = [doh]
+        res[name] = dict(guid=d.get("guid", ""), v4=_split_ns(d.get("v4")), v6=_split_ns(d.get("v6")),
+                         doh=[dict(fam=x.get("fam"), ip=x.get("ip"), flags=int(x.get("flags") or 0))
+                              for x in doh if x.get("ip") and x.get("fam") in ("Doh", "Doh6")])
+    return res
+
+
+def load_backup():
+    try:
+        with open(BACKUP_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def ensure_backup(adapter):
+    """Na primeira troca de cada placa, guarda como ela estava antes (só uma vez)."""
+    data = load_backup()
+    missing = [n for n in _targets(adapter) if n not in data]
+    if not missing:
+        return
+    now = read_dns_config(missing)
+    if not now:
+        return
+    stamp = time.strftime("%d/%m/%Y %H:%M")
+    for n, cfg in now.items():
+        cfg["saved"] = stamp
+        data[n] = cfg
+    try:
+        with open(BACKUP_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+
+
+def describe_backup(cfg):
+    addrs = (cfg.get("v4") or []) + (cfg.get("v6") or [])
+    return ", ".join(addrs) if addrs else "automático (da operadora / roteador)"
+
+
+def _doh_script(names_ps, enc_ips):
+    """Trecho de PowerShell que liga a criptografia só nos endereços de enc_ips
+    e desliga nos outros (de cada placa)."""
+    ips = ",".join(ps_quote(i) for i in enc_ips) or "''"
+    tpls = ",".join(ps_quote(DOH_TEMPLATES[i]) for i in enc_ips) or "''"
+    return (
+        f"$eip=@({ips}); $etp=@({tpls}); "
+        "for($i=0;$i -lt $eip.Count;$i++){ if(-not $eip[$i]){continue}; "
+        "if(Get-DnsClientDohServerAddress -ServerAddress $eip[$i] -ErrorAction SilentlyContinue){ "
+        "Set-DnsClientDohServerAddress -ServerAddress $eip[$i] -DohTemplate $etp[$i] -AllowFallbackToUdp $False -AutoUpgrade $True -ErrorAction SilentlyContinue | Out-Null } "
+        "else { Add-DnsClientDohServerAddress -ServerAddress $eip[$i] -DohTemplate $etp[$i] -AllowFallbackToUdp $False -AutoUpgrade $True -ErrorAction SilentlyContinue | Out-Null } }; "
+        f"foreach($n in @({names_ps})){{ $g=(Get-NetAdapter -Name $n -ErrorAction SilentlyContinue).InterfaceGuid; if(-not $g){{continue}}; "
+        f"$base=\"{_REG_DOH}\\$g\\DohInterfaceSettings\"; "
+        "foreach($f in 'Doh','Doh6'){ if(Test-Path \"$base\\$f\"){ Remove-Item -Path \"$base\\$f\\*\" -Recurse -Force -ErrorAction SilentlyContinue } }; "
+        "foreach($ip in $eip){ if(-not $ip){continue}; $f= if($ip.Contains(':')){'Doh6'}else{'Doh'}; "
+        "$k=\"$base\\$f\\$ip\"; New-Item -Path $k -Force | Out-Null; "
+        "New-ItemProperty -Path $k -Name DohFlags -PropertyType QWord -Value 1 -Force | Out-Null } }; ")
+
+
+def doh_supported():
+    """A criptografia do próprio Windows só existe no Windows 11 (build 22000 ou mais novo)."""
+    if not IS_WINDOWS:
+        return False
+    try:
+        return sys.getwindowsversion().build >= 22000
+    except Exception:
+        return False
+
+
+_doh_ok_cache = {}
+
+
+def doh_works(template, timeout=5):
+    """Confere se o endereço criptografado responde de verdade antes de ligar.
+    Assim a internet nunca fica sem DNS por causa da criptografia."""
+    if template in _doh_ok_cache:
+        return _doh_ok_cache[template]
+    ok = False
+    try:
+        _, packet = build_query("google.com")
+        packet = b"\x00\x00" + packet[2:]               # no DNS por HTTPS o número da consulta é 0
+        req = urllib.request.Request(template, data=packet, method="POST", headers={
+            "Content-Type": "application/dns-message", "Accept": "application/dns-message",
+            "User-Agent": "Peregrino-DNS"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = r.read(4096)
+        ok = len(data) >= 12 and (data[3] & 0x0F) == 0 and struct.unpack(">H", data[6:8])[0] > 0
+    except Exception:
+        ok = False
+    _doh_ok_cache[template] = ok
+    return ok
+
+
+def encryptable(addrs):
+    """Dos endereços, quais têm criptografia e estão respondendo."""
+    out = []
+    for a in addrs:
+        tpl = DOH_TEMPLATES.get(a)
+        if tpl and doh_works(tpl):
+            out.append(a)
+    return out
+
+
+def set_dns_full(adapter, addresses, encrypt=False):
+    """Troca o DNS e liga (ou desliga) a criptografia. Devolve (code, err, ips_criptografados)."""
+    addresses = [a for a in addresses if a]
+    enc = encryptable(addresses) if (encrypt and doh_supported()) else []
+    names = ",".join(ps_quote(a) for a in _targets(adapter))
+    addrs = ",".join(ps_quote(a) for a in addresses)
+    pre = _doh_script(names, enc) if doh_supported() else ""
+    code, _, err = powershell(
+        pre + f"foreach($n in @({names})){{Set-DnsClientServerAddress -InterfaceAlias $n "
+        f"-ServerAddresses ({addrs}) -ErrorAction Stop}}; Clear-DnsClientCache")
+    return code, err, enc
+
+
+def _doh_clear_ps(q):
+    """PowerShell: apaga a criptografia que estiver ligada na placa q (já entre aspas)."""
+    return (f"$g=(Get-NetAdapter -Name {q} -ErrorAction SilentlyContinue).InterfaceGuid; "
+            f"$base=\"{_REG_DOH}\\$g\\DohInterfaceSettings\"; "
+            "if($g){ foreach($f in 'Doh','Doh6'){ if(Test-Path \"$base\\$f\"){ "
+            "Remove-Item -Path \"$base\\$f\\*\" -Recurse -Force -ErrorAction SilentlyContinue } } }")
+
+
+def restore_original(adapter):
+    """Volta cada placa para como estava antes da primeira troca feita pelo Peregrino."""
+    data = load_backup()
+    blocks, done, missing = [], [], []
+    for n in _targets(adapter):
+        cfg = data.get(n)
+        if not cfg:
+            missing.append(n)
+            continue
+        q = ps_quote(n)
+        addrs = [a for a in (cfg.get("v4") or []) + (cfg.get("v6") or []) if valid_ip(str(a))]
+        cmds = [f"Set-DnsClientServerAddress -InterfaceAlias {q} -ResetServerAddresses -ErrorAction Stop"]
+        if addrs:
+            cmds.append(f"Set-DnsClientServerAddress -InterfaceAlias {q} -ServerAddresses "
+                        f"({','.join(ps_quote(a) for a in addrs)}) -ErrorAction Stop")
+        if doh_supported():
+            cmds.append(_doh_clear_ps(q))
+            for d in cfg.get("doh") or []:
+                ip, fam = str(d.get("ip") or ""), d.get("fam")
+                if fam in ("Doh", "Doh6") and valid_ip(ip):
+                    cmds.append(
+                        f"if($g){{ $k=\"$base\\{fam}\\{ip}\"; New-Item -Path $k -Force | Out-Null; "
+                        f"New-ItemProperty -Path $k -Name DohFlags -PropertyType QWord "
+                        f"-Value {int(d.get('flags') or 0)} -Force | Out-Null }}")
+        blocks.append("; ".join(cmds))
+        done.append(n)
+    if not blocks:
+        return 1, "ainda não tenho o DNS original guardado dessa placa", done, missing
+    code, _, err = powershell("; ".join(blocks) + "; Clear-DnsClientCache")
+    return code, err, done, missing
+
+
+def current_info(adapter):
+    """DNS atual da placa e quais endereços estão criptografados."""
+    if adapter == ALL_ADAPTERS:
+        adapters = list_adapters()
+        if not adapters:
+            return dict(addrs=[], enc=[])
+        adapter = adapters[0]
+    q = ps_quote(adapter)
+    script = (f"$a=@((Get-DnsClientServerAddress -InterfaceAlias {q} -ErrorAction SilentlyContinue).ServerAddresses); "
+              "$enc=@(); ")
+    if doh_supported():
+        script += (f"$g=(Get-NetAdapter -Name {q} -ErrorAction SilentlyContinue).InterfaceGuid; "
+                   f"$base=\"{_REG_DOH}\\$g\\DohInterfaceSettings\"; "
+                   "foreach($ip in $a){ $f= if($ip.Contains(':')){'Doh6'}else{'Doh'}; "
+                   "$v=(Get-ItemProperty -Path \"$base\\$f\\$ip\" -Name DohFlags -ErrorAction SilentlyContinue).DohFlags; "
+                   "if($v -ge 1){ $enc+=$ip } }; ")
+    script += "[pscustomobject]@{addrs=$a; enc=$enc} | ConvertTo-Json -Compress"
+    code, out, _ = powershell(script)
+    try:
+        d = json.loads(out) if code == 0 and out.strip() else {}
+    except ValueError:
+        d = {}
+    norm = lambda v: [v] if isinstance(v, str) else [x for x in (v or []) if isinstance(x, str)]
+    return dict(addrs=norm(d.get("addrs")), enc=norm(d.get("enc")))
 
 
 def is_admin():
@@ -441,8 +736,53 @@ def base_dir():
     return getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 
 
+UPDATE_FLAG = os.path.join(os.path.expanduser("~"), ".peregrino_dns_atualizado")
+
+
+def just_updated():
+    """Se o programa acabou de ser atualizado, devolve a versão (e apaga a marca)."""
+    try:
+        with open(UPDATE_FLAG, encoding="utf-8") as f:
+            ver = f.read().strip()
+        os.remove(UPDATE_FLAG)
+    except OSError:
+        return ""
+    return VERSION if not _is_newer_version(ver, VERSION) else ""
+
+
+SETTINGS_FILE = os.path.join(os.path.expanduser("~"), "peregrino_dns_config.json")
+SETTINGS_DEFAULT = {"filter": "todos", "encrypt": False}
+
+
+def load_settings():
+    cfg = dict(SETTINGS_DEFAULT)
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            if data.get("filter") in ("todos", *CATEGORY_NAMES):
+                cfg["filter"] = data["filter"]
+            cfg["encrypt"] = bool(data.get("encrypt", False))
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+def save_settings(cfg):
+    try:
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+
+
+def server_dict(name, primary, secondary, custom, trusted):
+    return dict(name=name, primary=primary, secondary=secondary, custom=custom, trusted=trusted,
+                cat=CATEGORY.get(primary, "outro"), doh=primary in DOH_TEMPLATES)
+
+
 def load_servers():
-    servers = [dict(name=n, primary=p, secondary=s, custom=False, trusted=True) for n, p, s in DEFAULT_SERVERS]
+    servers = [server_dict(n, p, s, False, True) for n, p, s in DEFAULT_SERVERS]
     try:
         with open(CUSTOM_FILE, encoding="utf-8") as f:
             for s in json.load(f):
@@ -450,8 +790,7 @@ def load_servers():
                     # só mantém os seguros: os da busca antiga (servidores aleatórios) saem da lista
                     if not s.get("trusted", False):
                         continue
-                    servers.append(dict(name=s["name"], primary=s["primary"],
-                                        secondary=s.get("secondary", ""), custom=True, trusted=True))
+                    servers.append(server_dict(s["name"], s["primary"], s.get("secondary", ""), True, True))
     except (OSError, ValueError, KeyError):
         pass
     return servers
@@ -463,6 +802,7 @@ class Api:
         self._servers = load_servers()
         self._lock = threading.Lock()
         self._testing = False
+        self._settings = load_settings()
 
     # ---------- auxiliares ----------
     def _push(self, fn, data):
@@ -486,7 +826,59 @@ class Api:
     def init(self):
         return dict(servers=self._servers, admin=bool(IS_WINDOWS and is_admin()),
                     windows=IS_WINDOWS, version=VERSION, all_adapters=ALL_ADAPTERS,
-                    ipv6=list(IPV6.keys()))
+                    ipv6=list(IPV6.keys()), settings=self._settings,
+                    categories=CATEGORY_NAMES, doh_supported=doh_supported(),
+                    updated=just_updated())
+
+    def save_setting(self, key, value):
+        if key == "filter" and value in ("todos", *CATEGORY_NAMES):
+            self._settings["filter"] = value
+        elif key == "encrypt":
+            self._settings["encrypt"] = bool(value)
+        else:
+            return False
+        save_settings(self._settings)
+        return True
+
+    def current_info(self, adapter):
+        if not IS_WINDOWS or not adapter:
+            return dict(addrs=[], enc=[])
+        return current_info(adapter)
+
+    def original_info(self, adapter):
+        """Mostra para a tela qual era o DNS de antes, se já foi guardado."""
+        data = load_backup()
+        items = [dict(adapter=n, text=describe_backup(data[n]), saved=data[n].get("saved", ""))
+                 for n in (_targets(adapter) if IS_WINDOWS and adapter else []) if n in data]
+        return dict(exists=bool(items), items=items)
+
+    def restore(self, adapter):
+        if not IS_WINDOWS:
+            return dict(ok=False, error="Só funciona no Windows.")
+        if not is_admin():
+            return dict(ok=False, need_admin=True)
+        code, err, done, missing = restore_original(adapter)
+        return dict(ok=code == 0 and bool(done), error=err, done=done, missing=missing)
+
+    def set_encryption(self, adapter, on):
+        """Liga ou desliga a criptografia no DNS que já está aplicado agora."""
+        self.save_setting("encrypt", on)
+        if not IS_WINDOWS or not doh_supported():
+            return dict(ok=False, unsupported=True)
+        if not is_admin():
+            return dict(ok=False, need_admin=True)
+        cfg = read_dns_config(_targets(adapter))
+        fixed = {n: c["v4"] + c["v6"] for n, c in cfg.items() if c.get("v4") or c.get("v6")}
+        if not fixed:
+            return dict(ok=True, applied=False, enc=[])     # está no automático: vale na próxima troca
+        ensure_backup(adapter)
+        enc, errs = [], []
+        for n, addrs in fixed.items():
+            code, err, e = set_dns_full(n, addrs, on)
+            enc += [x for x in e if x not in enc]
+            if code != 0:
+                errs.append(err or "erro")
+        return dict(ok=not errs, error="; ".join(errs), applied=True, enc=enc)
 
     def adapters(self):
         if not IS_WINDOWS:
@@ -505,10 +897,11 @@ class Api:
 
         def run():
             def job(ip):
-                avg, best, fails, total = test_server(ip)
-                self._push("onResult", dict(ip=ip, avg=avg, best=best, fails=fails, total=total))
+                r = test_server_detail(ip)
+                r["ip"] = ip
+                self._push("onResult", r)
             try:
-                with ThreadPoolExecutor(max_workers=6) as ex:
+                with ThreadPoolExecutor(max_workers=8) as ex:
                     list(ex.map(job, ips))
             finally:
                 self._testing = False
@@ -532,7 +925,7 @@ class Api:
         added = []
         with self._lock:
             for name, p, s in found:
-                srv = dict(name=name, primary=p, secondary=s, custom=True, trusted=True)
+                srv = server_dict(name, p, s, True, True)
                 self._servers.append(srv)
                 added.append(srv)
             self._save()
@@ -549,7 +942,7 @@ class Api:
             return dict(ok=False, error="DNS secundário inválido.")
         if any(s["primary"] == primary for s in self._servers):
             return dict(ok=False, error="Esse DNS já está na lista.")
-        srv = dict(name=name, primary=primary, secondary=secondary, custom=True, trusted=True)
+        srv = server_dict(name, primary, secondary, True, True)
         with self._lock:
             self._servers.append(srv)
             self._save()
@@ -569,22 +962,28 @@ class Api:
             self._save()
         return True
 
-    def apply(self, adapter, name, primary, secondary, use_v6):
+    def apply(self, adapter, name, primary, secondary, use_v6, encrypt=None):
         if not IS_WINDOWS:
             return dict(ok=False, error="A troca de DNS só funciona no Windows.")
         if not is_admin():
             return dict(ok=False, need_admin=True)
+        if encrypt is None:
+            encrypt = self._settings.get("encrypt", False)
         addrs = [primary, secondary]
         if use_v6 and name in IPV6:
             addrs += list(IPV6[name])
-        code, _, err = set_dns(adapter, addrs)
-        return dict(ok=code == 0, error=err, addrs=[a for a in addrs if a])
+        addrs = [a for a in addrs if a]
+        ensure_backup(adapter)                    # guarda o DNS de antes (só na primeira vez)
+        code, err, enc = set_dns_full(adapter, addrs, bool(encrypt))
+        return dict(ok=code == 0, error=err, addrs=addrs, enc=enc,
+                    encrypt_wanted=bool(encrypt), doh_supported=doh_supported())
 
     def reset(self, adapter):
         if not IS_WINDOWS:
             return dict(ok=False, error="Só funciona no Windows.")
         if not is_admin():
             return dict(ok=False, need_admin=True)
+        ensure_backup(adapter)
         code, _, err = reset_dns(adapter)
         return dict(ok=code == 0, error=err)
 
@@ -693,8 +1092,20 @@ class Api:
                     raise ValueError("o arquivo baixado não confere com o oficial; a atualização foi cancelada por segurança")
                 self._push("onUpdateProgress", dict(pct=100, done=True))
                 if IS_WINDOWS:
-                    ctypes.windll.shell32.ShellExecuteW(None, "open", dest, None, None, 1)
-                    time.sleep(0.8)
+                    # marca para, ao reabrir, mostrar "Atualizado com sucesso"
+                    try:
+                        with open(UPDATE_FLAG, "w", encoding="utf-8") as f:
+                            f.write(tag)
+                    except OSError:
+                        pass
+                    time.sleep(1.2)
+                    # instala sem janelas; o instalador fecha o programa e abre de novo sozinho
+                    ret = ctypes.windll.shell32.ShellExecuteW(
+                        None, "open", dest, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS",
+                        None, 0)
+                    if ret <= 32:
+                        raise OSError("não consegui abrir o instalador")
+                    time.sleep(0.5)
                     quit_app(self)
             except Exception as e:
                 self._updating = False
@@ -794,9 +1205,10 @@ def start_tray(api):
     def apply(name, primary, secondary):
         if not secondary:          # sem secundário: usa Cloudflare ou Google de reserva
             secondary = "8.8.8.8" if primary == "1.1.1.1" else "1.1.1.1"
-        code, _, err = set_dns(ALL_ADAPTERS, [primary, secondary])
+        ensure_backup(ALL_ADAPTERS)
+        code, err, enc = set_dns_full(ALL_ADAPTERS, [primary, secondary], api._settings.get("encrypt", False))
         if code == 0:
-            notify(f"DNS trocado para {name} ({primary}, {secondary})")
+            notify(f"DNS trocado para {name} ({primary}, {secondary})" + (" · criptografado" if enc else ""))
         else:
             notify("Não consegui trocar o DNS: " + (err or "erro")[:120])
         update_dns()
@@ -817,7 +1229,10 @@ def start_tray(api):
 
         def run():
             try:
-                servers = [s for s in api._servers if s.get("trusted")]
+                flt = api._settings.get("filter", "todos")
+                # em "todos" o automático não escolhe DNS de família (bloquearia sites sem a pessoa pedir)
+                servers = [s for s in api._servers if s.get("trusted") and
+                           (s.get("cat") == flt if flt != "todos" else s.get("cat") != "familia")]
                 with ThreadPoolExecutor(max_workers=6) as ex:
                     res = list(ex.map(lambda s: test_server(s["primary"])[0], servers))
                 ok = sorted([(ms, s) for ms, s in zip(res, servers) if ms is not None], key=lambda x: x[0])
@@ -837,8 +1252,18 @@ def start_tray(api):
 
     def reset(icon, item):
         if can_change():
+            ensure_backup(ALL_ADAPTERS)
             code, _, err = reset_dns(ALL_ADAPTERS)
             notify("DNS voltou para o automático." if code == 0 else "Erro: " + (err or "")[:120])
+            update_dns(); refresh_ui()
+
+    def restore(icon, item):
+        if can_change():
+            code, err, done, missing = restore_original(ALL_ADAPTERS)
+            if done and code == 0:
+                notify("DNS original restaurado.")
+            else:
+                notify("Ainda não tenho o DNS original guardado." if not done else "Erro: " + (err or "")[:120])
             update_dns(); refresh_ui()
 
     def flush(icon, item):
@@ -864,6 +1289,7 @@ def start_tray(api):
         Menu.SEPARATOR,
         Item("Aplicar o mais rápido", fastest),
         Item("Trocar DNS", Menu(servers_menu)),
+        Item("Restaurar DNS original", restore),
         Item("Voltar ao automático", reset),
         Item("Limpar cache DNS", flush),
         Menu.SEPARATOR,

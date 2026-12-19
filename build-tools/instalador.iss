@@ -1,7 +1,7 @@
 ; Instalador do Peregrino DNS (Inno Setup 6)
 #define AppName "Peregrino DNS"
 #ifndef AppVersion
-  #define AppVersion "2.1"
+  #define AppVersion "2.2"
 #endif
 #define AppExe "Peregrino DNS.exe"
 
@@ -44,6 +44,8 @@ Name: "{autostartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: startup
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "Abrir o Peregrino DNS agora"; Flags: nowait postinstall skipifsilent shellexec
+; atualização automática (instalação silenciosa): reabre o programa sozinho no fim
+Filename: "{app}\{#AppExe}"; Flags: nowait shellexec; Check: WizardSilent
 
 [UninstallRun]
 Filename: "taskkill"; Parameters: "/IM ""{#AppExe}"" /F"; Flags: runhidden; RunOnceId: "FecharPeregrino"

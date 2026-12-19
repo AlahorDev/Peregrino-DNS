@@ -5,13 +5,16 @@ Programa para Windows, feito no Brasil.
 
 ## O que ele faz
 
-- ⚡ **Testar DNS**: mede o tempo de resposta dos principais servidores DNS, e a lista se organiza ao vivo, com o mais rápido no topo.
+- ⚡ **Testar DNS**: mede cada servidor em três partes (sites populares, nomes novos que ele ainda não conhece e endereços .com) e dá uma nota pela média, como os medidores profissionais. A lista se organiza ao vivo, com o mais rápido no topo.
 - 🏆 **Aplicar o mais rápido**: monta sozinho a melhor dupla, com o primário mais rápido e um secundário de outra empresa.
+- 👨‍👩‍👧 **Filtros de proteção**: escolha entre *Sem filtro*, *Segurança* (bloqueia vírus e golpes), *Sem anúncios* ou *Família* (bloqueia sites adultos +18). No modo Família, o primário e o secundário são os dois de família, para não deixar brecha.
+- 🔒 **DNS criptografado** (Windows 11): liga o DNS por HTTPS do próprio Windows, e a operadora deixa de ver os sites que você acessa. O programa confere se o endereço criptografado responde antes de ligar.
+- ↩️ **Restaurar o DNS original**: na primeira troca, o Peregrino guarda como estava a sua placa de rede, e você pode voltar exatamente para ela depois (ou para o automático da operadora).
 - 🛡️ **Só DNS seguro**: Cloudflare, Google, Quad9, OpenDNS, AdGuard, CleanBrowsing, Comodo, Control D e outros serviços públicos conhecidos. Cada servidor passa por um teste que confere se ele não "inventa" respostas.
 - 📶 **Teste de internet**: download, upload e ping, com o falcão como ponteiro do velocímetro.
 - 🖱️ **Botão direito na lista**: aplicar, usar como primário ou secundário, testar só aquele servidor e copiar o endereço.
 - 🪟 **Bandeja do Windows**: o programa fica perto do relógio, e dá para trocar de DNS sem abrir a janela.
-- 🌐 IPv6, DNS personalizado, limpar o cache DNS e voltar ao automático (DHCP).
+- 🌐 IPv6, DNS personalizado e limpar o cache DNS.
 
 ## Usar
 
@@ -36,7 +39,7 @@ Na pasta `build-tools`, dê dois cliques em `build-tools\COMPILAR.bat` (ou execu
 
 ## Gerar o instalador
 
-Na pasta `build-tools`, dê dois cliques em `build-tools\GERAR_INSTALADOR.bat`. Ele instala as dependências, gera o `.exe` e monta o instalador usando `build-tools\instalador.iss` com o [Inno Setup](https://jrsoftware.org/isinfo.php) (que ele mesmo instala via `winget` se faltar). O instalador sai na raiz do projeto em `instalador\Peregrino-DNS-Instalador-2.1.exe`.
+Na pasta `build-tools`, dê dois cliques em `build-tools\GERAR_INSTALADOR.bat`. Ele instala as dependências, gera o `.exe` e monta o instalador usando `build-tools\instalador.iss` com o [Inno Setup](https://jrsoftware.org/isinfo.php) (que ele mesmo instala via `winget` se faltar). O instalador sai na raiz do projeto em `instalador\Peregrino-DNS-Instalador-2.2.exe`.
 
 O instalador coloca o programa em Arquivos de Programas, cria os atalhos no Menu Iniciar e na área de trabalho, tem a opção de abrir junto com o Windows e aparece em "Adicionar ou remover programas" para desinstalar.
 
@@ -60,7 +63,11 @@ build-tools/version_info.txt   metadados de versão e autoria do .exe
 LICENSE                        licença MIT
 ```
 
-A lista de servidores que você adiciona fica salva em `%USERPROFILE%\peregrino_dns_servidores.json`.
+Na pasta do usuário (`%USERPROFILE%`) o programa guarda:
+
+- `peregrino_dns_servidores.json`: os servidores que você adicionou;
+- `peregrino_dns_original.json`: o DNS que a placa tinha antes da primeira troca;
+- `peregrino_dns_config.json`: o filtro escolhido e se a criptografia está ligada.
 
 ## Bibliotecas usadas
 
@@ -74,7 +81,7 @@ O Peregrino DNS utiliza projetos de código aberto incríveis, cada um sob sua r
 
 ## Créditos
 
-- **Peregrino DNS** — Versão 2.1
+- **Peregrino DNS** — Versão 2.2
 - Criado por **Alahor Lab**, com ajuda de ferramentas de IA.
 - Feito no Brasil 🇧🇷
 - Canal no YouTube: [Alahor Lab](https://youtube.com/@AlahorLab) (`youtube.com/@AlahorLab`)
