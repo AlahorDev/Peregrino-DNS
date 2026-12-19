@@ -53,22 +53,21 @@ def _is_newer_version(latest, current=VERSION):
 
 
 def check_github_update():
-    """Consulta a última Release no GitHub sem travar o programa."""
+    """Consulta a última Release no GitHub sem travar o programa (sem limite de API)."""
     try:
         req = urllib.request.Request(
-            UPDATE_API,
-            headers={
-                "User-Agent": "Peregrino-DNS",
-                "Accept": "application/vnd.github+json",
-            },
+            RELEASES_URL,
+            method="HEAD",
+            headers={"User-Agent": "Peregrino-DNS"},
         )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        tag = (data.get("tag_name") or "").strip()
-        url = (data.get("html_url") or RELEASES_URL).strip()
-        if tag and _is_newer_version(tag, VERSION):
-            return dict(ok=True, available=True, version=tag, url=url)
-        return dict(ok=True, available=False, version=tag or VERSION, url=url)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            final_url = (resp.geturl() or RELEASES_URL).strip()
+        if "/releases/tag/" in final_url:
+            tag = final_url.split("/releases/tag/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+            if tag and _is_newer_version(tag, VERSION):
+                return dict(ok=True, available=True, version=tag, url=final_url)
+            return dict(ok=True, available=False, version=tag or VERSION, url=final_url)
+        return dict(ok=True, available=False, version=VERSION, url=RELEASES_URL)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return dict(ok=True, available=False, version=VERSION, url=RELEASES_URL)
