@@ -243,8 +243,21 @@ const Sky = (() => {
     const bob = Math.sin(t / 26) * (mode === 'idle' ? 5 : 1.5);
     const shake = mode === 'test' ? (Math.random() - .5) * 1.4 : 0;
     rocket(pos.x + shake, pos.y + bob, mode === 'idle' ? .55 : 1.25);
-    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
-  return { set: m => { mode = m; if (m === 'test') prog = 0; }, progress: p => { prog = p; } };
+  let raf = 0, paused = false;
+  function tick() {
+    raf = 0;
+    if (paused || document.hidden) return;
+    frame();
+    raf = requestAnimationFrame(tick);
+  }
+  function setPaused(v) {
+    paused = !!v;
+    if (!paused && !document.hidden && !raf) raf = requestAnimationFrame(tick);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !paused && !raf) raf = requestAnimationFrame(tick);
+  });
+  raf = requestAnimationFrame(tick);
+  return { set: m => { mode = m; if (m === 'test') prog = 0; }, progress: p => { prog = p; }, pause: setPaused };
 })();

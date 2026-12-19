@@ -490,15 +490,19 @@ function gInit() {
     return `<text x="${x}" y="${y + 4}" fill="#5d6878" font-size="11" text-anchor="middle">${m}</text>`;
   }).join('');
 }
-let gShown = 0, gTarget = 0;
+let gShown = 0, gTarget = 0, gRaf = 0;
 function gLoop() {
+  gRaf = 0;
+  if (!$('mSpeed').classList.contains('show') || document.hidden) return;
   gShown += (gTarget - gShown) * .12;
   const f = gScale(gShown);
   $('gFill').setAttribute('d', gArc(f));
   drawGaugeBird(f);
   $('spVal').textContent = gShown < 10 ? gShown.toFixed(1) : Math.round(gShown);
-  requestAnimationFrame(gLoop);
+  gRaf = requestAnimationFrame(gLoop);
 }
+function startGaugeLoop() { if (!gRaf) gRaf = requestAnimationFrame(gLoop); }
+function stopGaugeLoop() { if (gRaf) { cancelAnimationFrame(gRaf); gRaf = 0; } }
 // falcão que voa pelo arco do velocímetro (é o ponteiro)
 const GB = { img: new Image(), flap: 1, frames: 6 };
 GB.img.src = 'imagens/falcao_asas.png';
@@ -526,7 +530,8 @@ function drawGaugeBird(f) {
   c.restore();
 }
 const SP = { running: false };
-function openSpeed() { $('mSpeed').classList.add('show'); }
+function openSpeed() { $('mSpeed').classList.add('show'); Sky.pause(true); startGaugeLoop(); }
+function closeSpeed() { $('mSpeed').classList.remove('show'); stopGaugeLoop(); Sky.pause(S.paused); }
 async function startSpeed() {
   if (SP.running) return;
   SP.running = true; $('spGo').disabled = true; $('spGo').textContent = 'Testando…';
@@ -717,8 +722,8 @@ async function boot() {
   });
   $('mPodium').onclick = e => { if (e.target.id === 'mPodium' || e.target.hasAttribute('data-close')) closePodium(); };
   $('bApply').onclick = () => applyDNS();
-  $('bNet').onclick = openSpeed; $('spGo').onclick = startSpeed; gInit(); gLoop();
-  $('mSpeed').onclick = e => { if (e.target.id === 'mSpeed' || e.target.hasAttribute('data-close')) $('mSpeed').classList.remove('show'); };
+  $('bNet').onclick = openSpeed; $('spGo').onclick = startSpeed; gInit();
+  $('mSpeed').onclick = e => { if (e.target.id === 'mSpeed' || e.target.hasAttribute('data-close')) closeSpeed(); };
   $('bFlush').onclick = flushDNS;
   $('bReset').onclick = openRestore;
   $('rOrig').onclick = restoreDNS; $('rAuto').onclick = resetDNS;
@@ -756,7 +761,7 @@ async function boot() {
       $('mRestore').classList.remove('show');
       closeTipo();
       closePodium();
-      if (!SP.running) $('mSpeed').classList.remove('show');
+      if (!SP.running) closeSpeed();
     }
   });
   document.addEventListener('contextmenu', e => { if (!e.target.closest('.row') && !e.target.closest('input')) e.preventDefault(); });
@@ -764,12 +769,21 @@ async function boot() {
   toggle('tCustom', 'custom', () => $('custom').classList.toggle('off', !S.custom));
   loadAdapters();
   if ($('bUpdate')) $('bUpdate').onclick = clickUpdate;
-  if (S.info.windows) setInterval(() => { if (!S.testing) refreshCurrent(); }, 5000);   // DNS atual sempre em dia
+  if (S.info.windows) setInterval(() => { if (!S.testing && !S.paused && !document.hidden) refreshCurrent(); }, 5000);   // DNS atual sempre em dia
   if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) {
     api().check_update();
     setInterval(() => { if (!updateInfo) api().check_update(); }, 30 * 60 * 1000);
   }
 }
-window.app = { onResult, onTestDone, onSpeed, onUpdate, onUpdateProgress };
+function setPaused(v) {
+  S.paused = !!v;
+  Sky.pause(S.paused || $('mSpeed').classList.contains('show'));
+  if (S.paused) stopGaugeLoop();
+  else {
+    if ($('mSpeed').classList.contains('show')) startGaugeLoop();
+    if (!S.testing) refreshCurrent();
+  }
+}
+window.app = { onResult, onTestDone, onSpeed, onUpdate, onUpdateProgress, setPaused };
 if (window.pywebview && window.pywebview.api && window.pywebview.api.init) boot();
 else window.addEventListener('pywebviewready', boot);

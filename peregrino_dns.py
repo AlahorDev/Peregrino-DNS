@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.6 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.7 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -12,6 +12,7 @@ Na primeira vez o programa instala o pywebview sozinho.
 """
 
 import ctypes
+import gc
 import json
 import os
 import random
@@ -29,8 +30,8 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.6"
-GITHUB_REPO = "edmilson2016/Peregrino-DNS"
+VERSION = "v2.7"
+GITHUB_REPO = "AlahorDev/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 # Notas de atualização mostradas quando o programa reabre após atualizar
@@ -1321,6 +1322,7 @@ def start_tray(api):
                 api._window.restore()
             except Exception:
                 pass
+            threading.Thread(target=api._push, args=("setPaused", False), daemon=True).start()
 
     def servers_menu():
         return [Item(s["name"] + ("" if s.get("trusted") else "  (não verificado)"), apply_server(s))
@@ -1458,6 +1460,7 @@ def listen_for_show(srv, api):
                             api._window.restore()
                         except Exception:
                             pass
+                        threading.Thread(target=api._push, args=("setPaused", False), daemon=True).start()
                         if IS_WINDOWS:
                             try:
                                 hwnd = ctypes.windll.user32.FindWindowW(None, api._title)
@@ -1492,10 +1495,23 @@ def main():
     tray = start_tray(api)
     warned = {"v": False}
 
+    def trim_memory():
+        try:
+            gc.collect()
+            if IS_WINDOWS:
+                k32 = ctypes.windll.kernel32
+                k32.GetCurrentProcess.restype = ctypes.c_void_p
+                k32.SetProcessWorkingSetSize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t]
+                k32.SetProcessWorkingSetSize(k32.GetCurrentProcess(), ctypes.c_size_t(-1), ctypes.c_size_t(-1))
+        except Exception:
+            pass
+
     def on_closing():
         if tray is None or api._quitting:
             return True
         window.hide()
+        threading.Thread(target=api._push, args=("setPaused", True), daemon=True).start()
+        threading.Thread(target=trim_memory, daemon=True).start()
         if not warned["v"]:
             warned["v"] = True
             try:
