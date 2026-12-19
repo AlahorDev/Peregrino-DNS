@@ -49,3 +49,18 @@ Filename: "{app}\{#AppExe}"; Flags: nowait shellexec; Check: WizardSilent
 
 [UninstallRun]
 Filename: "taskkill"; Parameters: "/IM ""{#AppExe}"" /F"; Flags: runhidden; RunOnceId: "FecharPeregrino"
+
+[Code]
+// Na atualização automática, o instalador é aberto pelo Peregrino antigo e herda dele
+// umas marcas internas do PyInstaller. Sem isto, o Peregrino novo, aberto no fim da
+// instalação, herdava as marcas e mostrava "Security validation failure: invalid
+// originating onefile parent process (PID not found)". Vale também para quem atualiza
+// a partir de uma versão antiga, que ainda não limpa as marcas sozinha.
+function SetEnvironmentVariable(lpName: String; lpValue: String): Boolean;
+  external 'SetEnvironmentVariableW@kernel32.dll stdcall';
+
+function InitializeSetup(): Boolean;
+begin
+  SetEnvironmentVariable('PYINSTALLER_RESET_ENVIRONMENT', '1');
+  Result := True;
+end;

@@ -573,7 +573,22 @@ def is_admin():
         return False
 
 
+def clean_env_for_child():
+    """O .exe (PyInstaller onefile) deixa marcas no ambiente. Se um programa aberto por ele
+    (o instalador da atualização, ou uma nova cópia como administrador) abrir o mesmo .exe,
+    a cópia nova herda as marcas, acha que é "filha" da antiga e, como a antiga já fechou,
+    mostra "Security validation failure: invalid originating onefile parent process".
+    Esta variável manda a cópia nova ignorar as marcas e começar do zero."""
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    if IS_WINDOWS:
+        try:
+            ctypes.windll.kernel32.SetEnvironmentVariableW("PYINSTALLER_RESET_ENVIRONMENT", "1")
+        except Exception:
+            pass
+
+
 def relaunch_as_admin():
+    clean_env_for_child()
     if getattr(sys, "frozen", False):          # rodando como .exe
         args = sys.argv[1:]
     else:
@@ -1100,7 +1115,8 @@ class Api:
                         pass
                     time.sleep(1.2)
                     # instala sem janelas; o instalador fecha o programa e abre de novo sozinho
-                    ret = ctypes.windll.shell32.ShellExecuteW(
+                    clean_env_for_child()
+                    ret =ctypes.windll.shell32.ShellExecuteW(
                         None, "open", dest, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /CLOSEAPPLICATIONS",
                         None, 0)
                     if ret <= 32:
