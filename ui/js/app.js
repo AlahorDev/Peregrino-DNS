@@ -475,18 +475,40 @@ function onUpdate(info) {
   const btn = $('bUpdate');
   if (!btn) return;
   const ver = info.version ? ` (${info.version})` : '';
-  $('updTxt').textContent = `Nova versão${ver}`;
-  btn.title = `Baixar nova versão${ver} no GitHub`;
+  $('updTxt').textContent = `Atualizar para ${info.version || 'nova versão'}`;
+  btn.title = `Baixar e instalar automaticamente a versão${ver}`;
   btn.classList.add('has-update');
-  toast(`Nova versão disponível${ver}! Clique no botão verde para baixar.`, 'ok');
+  toast(`Nova versão disponível${ver}! Clique no botão verde para atualizar direto.`, 'ok');
+}
+function onUpdateProgress(p) {
+  const btn = $('bUpdate');
+  if (!btn) return;
+  if (p.error) {
+    btn.disabled = false; btn.classList.remove('spin');
+    $('updTxt').textContent = `Atualizar para ${updateInfo ? updateInfo.version : 'nova versão'}`;
+    toast('Não consegui baixar a atualização: ' + p.error, 'err');
+    return;
+  }
+  if (p.done) {
+    btn.classList.remove('spin');
+    $('updTxt').textContent = 'Abrindo instalador…';
+    toast('Download concluído! Abrindo o instalador para atualizar…', 'ok');
+    return;
+  }
+  if (typeof p.pct === 'number') {
+    $('updTxt').textContent = `Baixando… ${p.pct}%`;
+  }
 }
 async function clickUpdate() {
   const btn = $('bUpdate');
   if (!btn) return;
   if (updateInfo && updateInfo.available) {
-    const u = updateInfo.url || 'https://github.com/edmilson2016/Peregrino-DNS/releases/latest';
-    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) api().open_url(u);
-    else window.open(u, '_blank', 'noopener');
+    btn.disabled = true; btn.classList.add('spin');
+    $('updTxt').textContent = 'Baixando… 0%';
+    toast(`Baixando Peregrino DNS ${updateInfo.version}…`, 'info');
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.install_update) {
+      await api().install_update(updateInfo.version, updateInfo.url || '');
+    }
     return;
   }
   btn.disabled = true; btn.classList.add('spin');
@@ -507,7 +529,8 @@ async function clickUpdate() {
     $('updTxt').textContent = 'Verificar atualizações';
     toast('Não foi possível verificar atualizações agora.', 'warn');
   } finally {
-    btn.disabled = false; btn.classList.remove('spin');
+    if (!updateInfo) { btn.disabled = false; btn.classList.remove('spin'); }
+    else { btn.disabled = false; btn.classList.remove('spin'); }
   }
 }
 
@@ -568,8 +591,11 @@ async function boot() {
   loadAdapters();
   if ($('bUpdate')) $('bUpdate').onclick = clickUpdate;
   if (S.info.windows) setInterval(() => { if (!S.testing) refreshCurrent(); }, 5000);   // DNS atual sempre em dia
-  if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) api().check_update();
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) {
+    api().check_update();
+    setInterval(() => { if (!updateInfo) api().check_update(); }, 30 * 60 * 1000);
+  }
 }
-window.app = { onResult, onTestDone, onSpeed, onUpdate };
+window.app = { onResult, onTestDone, onSpeed, onUpdate, onUpdateProgress };
 if (window.pywebview && window.pywebview.api && window.pywebview.api.init) boot();
 else window.addEventListener('pywebviewready', boot);

@@ -19,6 +19,7 @@ import socket
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -641,6 +642,46 @@ class Api:
 
     def check_update_now(self):
         return check_github_update()
+
+    def install_update(self, version, fallback_url=""):
+        if getattr(self, "_updating", False):
+            return False
+        self._updating = True
+
+        def run():
+            try:
+                tag = str(version or "").strip()
+                ver_num = tag.lstrip("vV")
+                if not tag or not ver_num:
+                    raise ValueError("versão inválida")
+                dl_url = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/Peregrino-DNS-Instalador-{ver_num}.exe"
+                dest = os.path.join(tempfile.gettempdir(), f"Peregrino-DNS-Instalador-{ver_num}.exe")
+                req = urllib.request.Request(dl_url, headers={"User-Agent": "Peregrino-DNS"})
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    total = int(resp.headers.get("Content-Length") or 0)
+                    done_bytes, last_pct = 0, -1
+                    with open(dest, "wb") as f:
+                        while True:
+                            chunk = resp.read(65536)
+                            if not chunk:
+                                break
+                            f.write(chunk)
+                            done_bytes += len(chunk)
+                            if total > 0:
+                                pct = min(100, int(done_bytes * 100 / total))
+                                if pct != last_pct and (pct - last_pct >= 2 or pct == 100):
+                                    last_pct = pct
+                                    self._push("onUpdateProgress", dict(pct=pct))
+                self._push("onUpdateProgress", dict(pct=100, done=True))
+                if IS_WINDOWS:
+                    ctypes.windll.shell32.ShellExecuteW(None, "open", dest, None, None, 1)
+                    time.sleep(0.8)
+                    quit_app(self)
+            except Exception as e:
+                self._updating = False
+                self._push("onUpdateProgress", dict(error=str(e)))
+        threading.Thread(target=run, daemon=True).start()
+        return True
 
 
 # --------------------------------------------------------------------------- #
