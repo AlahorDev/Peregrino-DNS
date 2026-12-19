@@ -7,10 +7,11 @@ const SFX = { aplicar: new Audio('sons/aplicar.mp3'), limpar: new Audio('sons/li
 function sfx(n) { try { const a = SFX[n]; a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }
 const api = () => window.pywebview.api;
 const S = { servers: [], res: {}, sel: null, testing: false, searching: false, active: [],
-  v6: false, custom: false, applyAfter: false, info: {}, done: 0,
+  v6: false, custom: false, info: {}, done: 0,
   filter: 'todos', enc: false, encOn: [], testList: [] };
 // tipos de proteção (o mesmo do Python)
 const TAGS = { seguranca: 'segurança', anuncios: 'sem anúncios', familia: 'bloqueia +18' };
+const TIPO_NAMES = { livre: 'Sem filtro', seguranca: 'Segurança', anuncios: 'Sem anúncios', familia: 'Família' };
 const HINTS = {
   todos: '',
   livre: 'DNS sem filtro nenhum: só resolvem os endereços, o mais rápido possível.',
@@ -152,12 +153,21 @@ function hero(title, sub, big, prog, good = false) {
   if (prog != null) { Sky.progress(prog); $('hFill').style.width = (prog * 100) + '%'; $('hFill').classList.toggle('show', prog > 0); }
 }
 
+/* ---------- escolha do tipo antes de testar ---------- */
+function openTipo() {
+  if (S.testing) return;
+  document.querySelectorAll('#mTipo [data-tipo]').forEach(b =>
+    b.classList.toggle('on', b.dataset.tipo === S.filter));
+  $('mTipo').classList.add('show');
+}
+function closeTipo() { $('mTipo').classList.remove('show'); }
+
 /* ---------- teste ---------- */
-async function startTest(applyAfter = false) {
+async function startTest() {
   if (S.testing) return;
   S.testList = visible();
   if (!S.testList.length) return toast('Não tem nenhum servidor desse tipo na lista.', 'warn');
-  S.testing = true; S.applyAfter = applyAfter; S.done = 0;
+  S.testing = true; S.done = 0;
   $('bTest').disabled = true; $('bTest').querySelector('span:not(.ico)').textContent = 'Testando…';
   for (const s of S.testList) { S.res[s.primary] = 'loading'; paint(s.primary); }
   leaderIp = null; document.querySelectorAll('.row.lead').forEach(r => r.classList.remove('lead'));
@@ -189,10 +199,45 @@ async function onTestDone() {
   const ms = S.res[best.primary].avg;
   select(best.primary); $('list').scrollTo({ top: 0, behavior: 'smooth' });
   hero(`Concluído! Mais rápido: ${best.name}`, `${best.primary}${best.secondary ? ' / ' + best.secondary : ''}`, fmt(ms), 1, true);
-  status(`Mais rápido: ${best.name} (${fmt(ms)}). Dê dois cliques num servidor para aplicar.`);
+  status(`Mais rápido: ${best.name} (${fmt(ms)}). Escolha no pódio ou dê dois cliques num servidor para aplicar.`);
   setNet(ms);
-  ding(); toast(`Teste concluído. Mais rápido: ${best.name} (${fmt(ms)})`, 'ok');
-  if (S.applyAfter) { S.applyAfter = false; await applyBestCombo(); }
+  ding();
+  openPodium();
+}
+/* ---------- pódio: os 3 mais rápidos, para a pessoa escolher qual aplicar ---------- */
+const PLACES = ['1º lugar', '2º lugar', '3º lugar'];
+function openPodium() {
+  const top = visible().filter(s => S.res[s.primary] && S.res[s.primary].avg != null)
+    .sort((a, b) => S.res[a.primary].avg - S.res[b.primary].avg).slice(0, 3);
+  if (!top.length) return;
+  const tipo = TIPO_NAMES[S.filter];
+  $('pdSub').textContent = tipo
+    ? (top.length < 3
+      ? `Só esses do tipo ${tipo} responderam. Clique no que você quer aplicar.`
+      : `Os mais rápidos do tipo ${tipo}. Clique no que você quer aplicar.`)
+    : (top.length < 3
+      ? 'Só esses responderam. Clique no que você quer aplicar.'
+      : 'Ranking do teste. Clique no que você quer aplicar.');
+  const list = $('pdList'); list.innerHTML = '';
+  top.forEach((s, i) => {
+    const ms = S.res[s.primary].avg;
+    const b = document.createElement('button');
+    b.className = `pd-row p${i + 1}`;
+    b.title = `Aplicar ${s.name}`;
+    b.innerHTML = `<span class="pd-medal">${i + 1}º</span>
+      <span class="pd-info"><b>${esc(s.name)}${TAGS[s.cat] ? `<span class="ctag c-${s.cat}">${TAGS[s.cat]}</span>` : ''}</b>
+      <small>${esc(s.primary + (s.secondary ? ' / ' + s.secondary : ''))}</small></span>
+      <span class="pd-ms" style="color:${color(ms)}">${fmt(ms)}<small>${PLACES[i]}</small></span>`;
+    b.onclick = () => applyFromPodium(s);
+    list.appendChild(b);
+  });
+  $('mPodium').classList.add('show');
+}
+function closePodium() { $('mPodium').classList.remove('show'); }
+async function applyFromPodium(s) {
+  closePodium();
+  setCustom(false); select(s.primary);
+  await applyDNS();
 }
 function setNet(ms) {
   const t = ms == null ? 'Sem resposta' : ms < 30 ? 'Latência ideal' : ms < 80 ? 'Latência boa' : 'Latência alta';
@@ -292,30 +337,6 @@ async function applyDNS(skipWarn = false) {
   if (r.need_admin) return needAdmin();
   if (r.ok) { sfx('aplicar'); toast(`DNS trocado para ${s.name}${note}${encNote(r)}`, 'ok'); status(`✔ DNS trocado para ${s.name} (${r.addrs.join('  ')})`); }
   else toast('Não consegui trocar o DNS: ' + (r.error || 'erro desconhecido'), 'err');
-  refreshCurrent();
-}
-// empresa do servidor (ex.: "Cloudflare (familia)" -> "cloudflare")
-const provider = s => s.name.split(' (')[0].split(' ')[0].toLowerCase();
-// combinação automática: o mais rápido de primário + o mais rápido de OUTRA empresa de secundário
-async function applyBestCombo() {
-  // em "Todos" o automático não escolhe DNS de família (bloquearia sites sem a pessoa pedir)
-  const ranked = visible().filter(s => s.trusted && S.res[s.primary] && S.res[s.primary].avg != null &&
-      (S.filter !== 'todos' || s.cat !== 'familia'))
-    .sort((a, b) => S.res[a.primary].avg - S.res[b.primary].avg);
-  if (!ranked.length) return toast('Nenhum servidor confiável respondeu.', 'warn');
-  const p = ranked[0];
-  const others = ranked.filter(s => provider(s) !== provider(p));
-  const q = (S.enc && p.doh && others.find(s => s.doh)) || others[0];
-  const sec = q ? q.primary : (p.secondary || '');
-  const r = await api().apply($('adapter').value, p.name, p.primary, sec, S.v6, S.enc);
-  if (r.need_admin) return needAdmin();
-  if (r.ok) {
-    sfx('aplicar'); select(p.primary);
-    const txt = q ? `${p.name} (${fmt(S.res[p.primary].avg)}) + ${q.name} (${fmt(S.res[q.primary].avg)})` : p.name;
-    toast(`DNS combinado aplicado: ${txt}${encNote(r)}`, 'ok');
-    status(`✔ Primário: ${p.name} ${p.primary}${q ? `  ·  Secundário: ${q.name} ${q.primary}` : ''}`);
-    hero(`Aplicado: ${p.name} + ${q ? q.name : 'reserva'}`, `Primário ${p.primary} · Secundário ${sec}`, null, null);
-  } else toast('Não consegui trocar o DNS: ' + (r.error || 'erro desconhecido'), 'err');
   refreshCurrent();
 }
 async function resetDNS() {
@@ -519,7 +540,8 @@ const fmtM = m => m < 10 ? m.toFixed(1) : Math.round(m);
 function onSpeed(e) {
   if (e.phase === 'ping') {
     mark('stPing'); $('spPhase').textContent = 'Medindo o ping…';
-    if (e.done) { $('vPing').textContent = Math.round(e.ping); $('vJit').textContent = `variação ${e.jitter.toFixed(1)} ms`; }
+    if (e.ping != null) $('vPing').textContent = e.ping.toFixed(1);
+    if (e.jitter != null && (e.done || e.jitter > 0)) $('vJit').textContent = `variação ${e.jitter.toFixed(1)} ms`;
   } else if (e.phase === 'download' || e.phase === 'upload') {
     const down = e.phase === 'download';
     mark(down ? 'stDown' : 'stUp');
@@ -532,7 +554,7 @@ function onSpeed(e) {
     SP.running = false; mark(null); gTarget = e.download;
     $('spPhase').textContent = 'Concluído!';
     $('spGo').disabled = false; $('spGo').textContent = 'Testar de novo';
-    ding(); toast(`Internet: ↓ ${fmtM(e.download)} Mbps · ↑ ${fmtM(e.upload)} Mbps · ping ${Math.round(e.ping)} ms`, 'ok');
+    ding(); toast(`Internet: ↓ ${fmtM(e.download)} Mbps · ↑ ${fmtM(e.upload)} Mbps · ping ${e.ping.toFixed(1)} ms`, 'ok');
   } else if (e.phase === 'error') {
     SP.running = false; mark(null); gTarget = 0;
     $('spPhase').textContent = 'Não consegui testar. Verifique sua conexão.';
@@ -667,8 +689,14 @@ async function boot() {
   document.querySelectorAll('#chips [data-f]').forEach(b => b.onclick = () => setFilter(b.dataset.f));
   setFilter(st.filter || 'todos', false);
   status('Clique em “Testar DNS” para começar.');
-  $('bTest').onclick = () => startTest();
-  $('bFast').onclick = () => { S.custom = false; $('tCustom').classList.remove('on'); $('custom').classList.add('off'); startTest(true); };
+  $('bTest').onclick = () => openTipo();
+  $('mTipo').onclick = e => { if (e.target.id === 'mTipo' || e.target.closest('[data-close]')) closeTipo(); };
+  document.querySelectorAll('#mTipo [data-tipo]').forEach(b => b.onclick = () => {
+    closeTipo();
+    setFilter(b.dataset.tipo);
+    startTest();
+  });
+  $('mPodium').onclick = e => { if (e.target.id === 'mPodium' || e.target.hasAttribute('data-close')) closePodium(); };
   $('bApply').onclick = () => applyDNS();
   $('bNet').onclick = openSpeed; $('spGo').onclick = startSpeed; gInit(); gLoop();
   $('mSpeed').onclick = e => { if (e.target.id === 'mSpeed' || e.target.hasAttribute('data-close')) $('mSpeed').classList.remove('show'); };
@@ -703,6 +731,8 @@ async function boot() {
       $('mAbout').classList.remove('show');
       $('mAdd').classList.remove('show');
       $('mRestore').classList.remove('show');
+      closeTipo();
+      closePodium();
       if (!SP.running) $('mSpeed').classList.remove('show');
     }
   });

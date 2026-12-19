@@ -17,7 +17,6 @@
     <nav class="nav">
       <div class="grp">Testes</div>
       <button class="primary" id="bTest"><span class="ico"><svg viewBox="0 0 24 24"><path class="du" d="M4.5 16.5a8.5 8.5 0 1 1 15 0z"/><path d="M4.5 16.5a8.5 8.5 0 1 1 15 0"/><path d="M12 14.5l4-4"/><circle cx="12" cy="14.5" r="1.6" fill="currentColor" stroke="none"/><path d="M7.5 12h1M15.5 12h1M12 7.5v1"/></svg></span><span>Testar DNS</span></button>
-      <button id="bFast" class="ic-amber"><span class="ico"><svg viewBox="0 0 24 24"><path class="du" d="M13 2L4.5 13.5h6.5L10 22l9.5-12H13z"/><path d="M13 2L4.5 13.5h6.5L10 22l9.5-12H13z"/></svg></span><span>Aplicar o mais rápido</span></button>
       <button id="bNet" class="ic-sky"><span class="ico"><svg viewBox="0 0 24 24"><path d="M2.5 9a14.5 14.5 0 0 1 19 0"/><path d="M5.8 12.6a10 10 0 0 1 12.4 0"/><path d="M9.2 16.1a5.2 5.2 0 0 1 5.6 0"/><circle cx="12" cy="19.5" r="1.4" fill="currentColor" stroke="none"/></svg></span><span>Teste de internet</span></button>
       <div class="grp">Meu DNS</div>
       <button id="bApply" class="ic-green"><span class="ico"><svg viewBox="0 0 24 24"><path class="du" d="M12 2.8l7.5 3v5.7c0 4.8-3.2 8.9-7.5 10.2-4.3-1.3-7.5-5.4-7.5-10.2V5.8z"/><path d="M12 2.8l7.5 3v5.7c0 4.8-3.2 8.9-7.5 10.2-4.3-1.3-7.5-5.4-7.5-10.2V5.8z"/><path d="M8.8 12.2l2.3 2.3 4.3-4.6"/></svg></span><span>Aplicar DNS</span></button>
@@ -153,6 +152,22 @@
   <div class="ubar"><i id="uFill"></i></div>
   <div class="upct" id="uPct">0%</div>
   <div class="actions" id="uAct" style="display:none"><button class="btn blue" data-close>Fechar</button></div>
+</div></div>
+
+<div class="modal" id="mTipo"><div class="dialog">
+  <h3>Que tipo de DNS você quer?</h3><p>Escolha o tipo de proteção antes de testar a velocidade.</p>
+  <button class="opt" data-tipo="livre"><b><i class="cd c-livre"></i>Sem filtro</b><small>Só resolve os endereços, o mais rápido possível.</small></button>
+  <button class="opt" data-tipo="seguranca"><b><i class="cd c-seguranca"></i>Segurança</b><small>Bloqueia vírus, golpes e sites falsos.</small></button>
+  <button class="opt" data-tipo="anuncios"><b><i class="cd c-anuncios"></i>Sem anúncios</b><small>Bloqueia anúncios e rastreadores (e golpes).</small></button>
+  <button class="opt" data-tipo="familia"><b><i class="cd c-familia"></i>Família</b><small>Bloqueia sites adultos (+18) e golpes.</small></button>
+  <div class="actions"><button class="btn" data-close>Cancelar</button></div>
+</div></div>
+
+<div class="modal" id="mPodium"><div class="dialog podium">
+  <h3>Os 3 DNS mais rápidos</h3>
+  <p id="pdSub">Escolha qual você quer aplicar.</p>
+  <div id="pdList"></div>
+  <div class="actions"><button class="btn" data-close>Agora não</button></div>
 </div></div>
 
 <div class="modal" id="mConfirm"><div class="dialog">

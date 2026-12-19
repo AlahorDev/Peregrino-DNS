@@ -664,7 +664,7 @@ def _conn(timeout=10):
 HDRS = {"User-Agent": "Peregrino-DNS", "Accept-Encoding": "identity"}
 
 
-def measure_ping(n=10):
+def measure_ping(n=10, report=None):
     c = _conn()
     times = []
     try:
@@ -672,11 +672,16 @@ def measure_ping(n=10):
         for _ in range(n):
             t = time.perf_counter()
             c.request("GET", "/__down?bytes=0", headers=HDRS); c.getresponse().read()
-            times.append((time.perf_counter() - t) * 1000)
+            ms = (time.perf_counter() - t) * 1000
+            times.append(ms)
+            if report:
+                jit = statistics.mean(abs(a - b) for a, b in zip(times, times[1:])) if len(times) > 1 else 0
+                report(ms, jit)
+            time.sleep(0.08)
     finally:
         c.close()
     jitter = statistics.mean(abs(a - b) for a, b in zip(times, times[1:])) if len(times) > 1 else 0
-    return min(times), jitter
+    return statistics.median(times), jitter
 
 
 def _run_transfer(kind, seconds, workers, report):
@@ -1019,7 +1024,9 @@ class Api:
             res = {}
             try:
                 self._push("onSpeed", dict(phase="ping"))
-                ping, jitter = measure_ping()
+                ping, jitter = measure_ping(
+                    report=lambda ms, jit: self._push("onSpeed", dict(phase="ping", ping=ms, jitter=jit))
+                )
                 res.update(ping=ping, jitter=jitter)
                 self._push("onSpeed", dict(phase="ping", done=True, ping=ping, jitter=jitter))
                 for kind, key, workers in (("down", "download", 4), ("up", "upload", 3)):
