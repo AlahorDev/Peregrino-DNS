@@ -28,8 +28,9 @@ jobs:
         shell: pwsh
         run: |
           $v = (Select-String -Path "peregrino_dns.py" -Pattern 'VERSION\s*=\s*"([^"]+)"').Matches.Groups[1].Value
-          if (-not $v) { $v = "v2.1" }
+          if (-not $v) { throw "Nao achei VERSION no peregrino_dns.py" }
           echo "tag=$v" >> $env:GITHUB_OUTPUT
+          echo "num=$($v.TrimStart('v','V'))" >> $env:GITHUB_OUTPUT
 
       - name: Instalar dependências
         run: |
@@ -45,7 +46,17 @@ jobs:
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y }
-          & $iscc "build-tools\instalador.iss"
+          # a versão vem do peregrino_dns.py, assim o nome do instalador sempre bate
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.num }}" "build-tools\instalador.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou" }
+
+      - name: Gerar impressão digital (SHA-256) do instalador
+        shell: pwsh
+        run: |
+          $f = "instalador\Peregrino-DNS-Instalador-${{ steps.ver.outputs.num }}.exe"
+          if (-not (Test-Path $f)) { throw "Instalador nao encontrado: $f" }
+          $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+          "$h  Peregrino-DNS-Instalador-${{ steps.ver.outputs.num }}.exe" | Out-File -Encoding ascii "$f.sha256"
 
       - name: Publicar na aba Releases
         uses: softprops/action-gh-release@v2
@@ -55,3 +66,4 @@ jobs:
           files: |
             dist/Peregrino DNS.exe
             instalador/*.exe
+            instalador/*.sha256

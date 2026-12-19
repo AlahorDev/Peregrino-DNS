@@ -22,6 +22,8 @@ import sys
 import tempfile
 import threading
 import time
+import hashlib
+import re
 import urllib.error
 import urllib.request
 import webbrowser
@@ -29,7 +31,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 VERSION = "v2.1"
 GITHUB_REPO = "edmilson2016/Peregrino-DNS"
-UPDATE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 
@@ -651,12 +652,22 @@ class Api:
         def run():
             try:
                 tag = str(version or "").strip()
-                ver_num = tag.lstrip("vV")
-                if not tag or not ver_num:
+                # só aceita versões no formato v2.2 / v2.2.1 (nada de caminhos estranhos)
+                if not re.fullmatch(r"v?\d+(\.\d+){0,3}", tag):
                     raise ValueError("versão inválida")
-                dl_url = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/Peregrino-DNS-Instalador-{ver_num}.exe"
-                dest = os.path.join(tempfile.gettempdir(), f"Peregrino-DNS-Instalador-{ver_num}.exe")
-                req = urllib.request.Request(dl_url, headers={"User-Agent": "Peregrino-DNS"})
+                ver_num = tag.lstrip("vV")
+                name = f"Peregrino-DNS-Instalador-{ver_num}.exe"
+                base = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/"
+                # 1) impressão digital oficial (SHA-256) publicada junto com o instalador
+                req = urllib.request.Request(base + name + ".sha256", headers={"User-Agent": "Peregrino-DNS"})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    m = re.search(r"\b([0-9a-fA-F]{64})\b", r.read(4096).decode("utf-8", "replace"))
+                if not m:
+                    raise ValueError("não achei a impressão digital (SHA-256) da atualização")
+                expected = m.group(1).lower()
+                dest = os.path.join(tempfile.gettempdir(), name)
+                sha = hashlib.sha256()
+                req = urllib.request.Request(base + name, headers={"User-Agent": "Peregrino-DNS"})
                 with urllib.request.urlopen(req, timeout=30) as resp:
                     total = int(resp.headers.get("Content-Length") or 0)
                     done_bytes, last_pct = 0, -1
@@ -666,12 +677,20 @@ class Api:
                             if not chunk:
                                 break
                             f.write(chunk)
+                            sha.update(chunk)
                             done_bytes += len(chunk)
                             if total > 0:
                                 pct = min(100, int(done_bytes * 100 / total))
                                 if pct != last_pct and (pct - last_pct >= 2 or pct == 100):
                                     last_pct = pct
                                     self._push("onUpdateProgress", dict(pct=pct))
+                # 2) só roda se o arquivo baixado for exatamente o publicado
+                if sha.hexdigest().lower() != expected:
+                    try:
+                        os.remove(dest)
+                    except OSError:
+                        pass
+                    raise ValueError("o arquivo baixado não confere com o oficial; a atualização foi cancelada por segurança")
                 self._push("onUpdateProgress", dict(pct=100, done=True))
                 if IS_WINDOWS:
                     ctypes.windll.shell32.ShellExecuteW(None, "open", dest, None, None, 1)
