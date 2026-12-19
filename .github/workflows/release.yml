@@ -1,15 +1,12 @@
 name: Gerar EXE e Instalador
 
 on:
-  workflow_dispatch:
-    inputs:
-      versao:
-        description: "Tag da Release (ex: v2.0)"
-        required: true
-        default: "v2.0"
   push:
+    branches:
+      - main
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -25,6 +22,14 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Ler versão do programa
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path "peregrino_dns.py" -Pattern 'VERSION\s*=\s*"([^"]+)"').Matches.Groups[1].Value
+          if (-not $v) { $v = "v2.0" }
+          echo "tag=$v" >> $env:GITHUB_OUTPUT
 
       - name: Instalar dependências
         run: |
@@ -45,8 +50,8 @@ jobs:
       - name: Publicar na aba Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.versao || github.ref_name }}
-          name: "Peregrino DNS ${{ github.event_name == 'workflow_dispatch' && inputs.versao || github.ref_name }}"
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "Peregrino DNS ${{ steps.ver.outputs.tag }}"
           files: |
             dist/Peregrino DNS.exe
             instalador/*.exe
