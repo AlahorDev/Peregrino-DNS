@@ -1,7 +1,7 @@
 ; Instalador do Peregrino DNS (Inno Setup 6)
 #define AppName "Peregrino DNS"
 #ifndef AppVersion
-  #define AppVersion "2.2"
+  #define AppVersion "2.3"
 #endif
 #define AppExe "Peregrino DNS.exe"
 
