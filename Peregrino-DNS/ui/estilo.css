@@ -39,6 +39,14 @@ svg{display:block}
 .nav .grp{font-size:11px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:var(--dim);padding:14px 14px 4px}
 .nav .grp:first-child{padding-top:0}
 .side .grow{flex:1}
+.update-btn{display:none;align-items:center;justify-content:center;gap:7px;width:100%;margin-bottom:8px;
+  padding:8px 12px;border-radius:10px;font-size:12.5px;font-weight:600;color:#bbf7d0;
+  background:linear-gradient(135deg,#113823,#164e2e);border:1px solid #22c55e99;
+  box-shadow:0 0 16px -4px #22c55e88;transition:filter .18s,transform .12s,box-shadow .18s}
+.update-btn.show{display:flex;animation:pop .25s ease}
+.update-btn svg{width:15px;height:15px;stroke:#4ade80;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.update-btn:hover{filter:brightness(1.14);box-shadow:0 0 22px -4px #22c55ecc}
+.update-btn:active{transform:scale(.98)}
 .pill{align-self:center;display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:99px;
   font-size:13px;border:1px solid}
 .pill svg{width:16px;height:16px}

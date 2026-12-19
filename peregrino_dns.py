@@ -26,6 +26,50 @@ import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
 VERSION = "v2.0"
+GITHUB_REPO = "edmilson2016/Peregrino-DNS"
+UPDATE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+
+
+def _ver_tuple(text):
+    parts = []
+    for chunk in str(text or "").strip().lstrip("vV").split("."):
+        num = ""
+        for ch in chunk:
+            if ch.isdigit():
+                num += ch
+            else:
+                break
+        if num:
+            parts.append(int(num))
+    return tuple(parts) or (0,)
+
+
+def _is_newer_version(latest, current=VERSION):
+    a, b = _ver_tuple(latest), _ver_tuple(current)
+    n = max(len(a), len(b))
+    return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
+
+
+def check_github_update():
+    """Consulta a última Release no GitHub sem travar o programa."""
+    try:
+        req = urllib.request.Request(
+            UPDATE_API,
+            headers={
+                "User-Agent": "Peregrino-DNS",
+                "Accept": "application/vnd.github+json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        tag = (data.get("tag_name") or "").strip()
+        url = (data.get("html_url") or RELEASES_URL).strip()
+        if tag and _is_newer_version(tag, VERSION):
+            return dict(available=True, version=tag, url=url)
+    except Exception:
+        pass
+    return dict(available=False)
 
 
 
@@ -582,6 +626,14 @@ class Api:
             webbrowser.open(url)
             return True
         return False
+
+    def check_update(self):
+        def run():
+            res = check_github_update()
+            if res.get("available"):
+                self._push("onUpdate", res)
+        threading.Thread(target=run, daemon=True).start()
+        return True
 
 
 # --------------------------------------------------------------------------- #

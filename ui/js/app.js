@@ -468,6 +468,21 @@ async function refreshCurrent() {
   markActive();
 }
 
+function onUpdate(info) {
+  if (!info || !info.available) return;
+  const btn = $('bUpdate');
+  if (!btn) return;
+  const ver = info.version ? ` (${info.version})` : '';
+  $('updTxt').textContent = `Nova versão${ver}`;
+  btn.onclick = () => {
+    const u = info.url || 'https://github.com/edmilson2016/Peregrino-DNS/releases/latest';
+    if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) api().open_url(u);
+    else window.open(u, '_blank', 'noopener');
+  };
+  btn.classList.add('show');
+  toast(`Nova versão disponível${ver}! Clique no botão verde para baixar.`, 'ok');
+}
+
 /* ---------- liga tudo ---------- */
 function toggle(id, key, cb) {
   $(id).onclick = () => { S[key] = !S[key]; $(id).classList.toggle('on', S[key]); cb && cb(); };
@@ -517,7 +532,8 @@ async function boot() {
   toggle('tCustom', 'custom', () => $('custom').classList.toggle('off', !S.custom));
   loadAdapters();
   if (S.info.windows) setInterval(() => { if (!S.testing) refreshCurrent(); }, 5000);   // DNS atual sempre em dia
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) api().check_update();
 }
-window.app = { onResult, onTestDone, onSpeed };
+window.app = { onResult, onTestDone, onSpeed, onUpdate };
 if (window.pywebview && window.pywebview.api && window.pywebview.api.init) boot();
 else window.addEventListener('pywebviewready', boot);
