@@ -626,8 +626,8 @@ async function clickUpdate() {
     if (r && r.available) {
       onUpdate(r);
     } else if (r && r.ok) {
-      $('updTxt').textContent = 'Atualizado (' + (S.info.version || 'v2.2') + ')';
-      toast(`Você já está na versão mais recente (${S.info.version || 'v2.2'}).`, 'ok');
+      $('updTxt').textContent = 'Atualizado (' + S.info.version + ')';
+      toast(`Você já está na versão mais recente (${S.info.version}).`, 'ok');
       setTimeout(() => { if (!updateInfo) $('updTxt').textContent = 'Verificar atualizações'; }, 3500);
     } else {
       $('updTxt').textContent = 'Verificar atualizações';
@@ -651,7 +651,7 @@ async function boot() {
   S.servers = S.info.servers;
   $('ver').textContent = S.info.version;
   if ($('crVer')) $('crVer').textContent = S.info.version;
-  if ($('abVer')) $('abVer').textContent = String(S.info.version || '2.2').replace(/^v/i, '');
+  if ($('abVer')) $('abVer').textContent = String(S.info.version || '').replace(/^v/i, '');
   const pill = $('adminPill');
   if (!S.info.windows) { pill.className = 'pill off'; pill.querySelector('span').textContent = 'Troca de DNS só no Windows'; }
   else if (S.info.admin) { pill.className = 'pill ok'; pill.querySelector('span').textContent = 'Modo administrador'; }

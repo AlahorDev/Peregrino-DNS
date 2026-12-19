@@ -1250,26 +1250,32 @@ def start_tray(api):
                 state["busy"] = False
         threading.Thread(target=run, daemon=True).start()
 
-    def reset(icon, item):
-        if can_change():
-            ensure_backup(ALL_ADAPTERS)
-            code, _, err = reset_dns(ALL_ADAPTERS)
-            notify("DNS voltou para o automático." if code == 0 else "Erro: " + (err or "")[:120])
-            update_dns(); refresh_ui()
+    def in_background(fn):
+        """Roda a ação fora do menu, assim a bandeja não fica travada esperando o PowerShell."""
+        def act(icon, item):
+            if can_change():
+                threading.Thread(target=fn, daemon=True).start()
+        return act
 
-    def restore(icon, item):
-        if can_change():
-            code, err, done, missing = restore_original(ALL_ADAPTERS)
-            if done and code == 0:
-                notify("DNS original restaurado.")
-            else:
-                notify("Ainda não tenho o DNS original guardado." if not done else "Erro: " + (err or "")[:120])
-            update_dns(); refresh_ui()
+    def do_reset():
+        ensure_backup(ALL_ADAPTERS)
+        code, _, err = reset_dns(ALL_ADAPTERS)
+        notify("DNS voltou para o automático." if code == 0 else "Erro: " + (err or "")[:120])
+        update_dns(); refresh_ui()
 
-    def flush(icon, item):
-        if can_change():
-            code, _, err = flush_dns()
-            notify("Cache DNS limpo." if code == 0 else "Erro: " + (err or "")[:120])
+    def do_restore():
+        code, err, done, missing = restore_original(ALL_ADAPTERS)
+        if done and code == 0:
+            notify("DNS original restaurado.")
+        else:
+            notify("Ainda não tenho o DNS original guardado." if not done else "Erro: " + (err or "")[:120])
+        update_dns(); refresh_ui()
+
+    def do_flush():
+        code, _, err = flush_dns()
+        notify("Cache DNS limpo." if code == 0 else "Erro: " + (err or "")[:120])
+
+    reset, restore, flush = in_background(do_reset), in_background(do_restore), in_background(do_flush)
 
     def show(icon, item):
         if api._window:

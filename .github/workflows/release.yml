@@ -1,11 +1,11 @@
 name: Gerar EXE e Instalador
 
+# Roda a cada envio para a main, mas só publica quando o VERSION do peregrino_dns.py
+# ainda não tem Release. Assim uma versão publicada nunca é trocada por outra com o mesmo número.
 on:
   push:
     branches:
       - main
-    tags:
-      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -18,30 +18,62 @@ jobs:
       - name: Baixar código
         uses: actions/checkout@v4
 
-      - name: Configurar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
       - name: Ler versão do programa
         id: ver
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $v = (Select-String -Path "peregrino_dns.py" -Pattern 'VERSION\s*=\s*"([^"]+)"').Matches.Groups[1].Value
           if (-not $v) { throw "Nao achei VERSION no peregrino_dns.py" }
           echo "tag=$v" >> $env:GITHUB_OUTPUT
           echo "num=$($v.TrimStart('v','V'))" >> $env:GITHUB_OUTPUT
+          gh release view $v --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            echo "existe=true" >> $env:GITHUB_OUTPUT
+            echo "::notice::A Release $v ja existe. Nada foi publicado. Para lancar uma versao nova, troque o VERSION no peregrino_dns.py."
+          } else {
+            echo "existe=false" >> $env:GITHUB_OUTPUT
+          }
+          $global:LASTEXITCODE = 0
+
+      - name: Configurar Python
+        if: steps.ver.outputs.existe != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Instalar dependências
+        if: steps.ver.outputs.existe != 'true'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: Colocar a versão nas informações do .exe
+        if: steps.ver.outputs.existe != 'true'
+        shell: pwsh
+        run: |
+          # a versão vem do peregrino_dns.py, assim as propriedades do .exe sempre batem
+          $num = "${{ steps.ver.outputs.num }}"
+          $p = @($num.Split('.') | ForEach-Object { [int]($_ -replace '\D.*$', '') })
+          while ($p.Count -lt 4) { $p += 0 }
+          $t = "$($p[0]), $($p[1]), $($p[2]), $($p[3])"
+          $d = "$($p[0]).$($p[1]).$($p[2]).$($p[3])"
+          $f = "build-tools\version_info.txt"
+          $c = Get-Content $f -Raw -Encoding utf8
+          $c = $c -replace 'filevers=\([^)]*\)', "filevers=($t)"
+          $c = $c -replace 'prodvers=\([^)]*\)', "prodvers=($t)"
+          $c = $c -replace "u'FileVersion', u'[^']*'", "u'FileVersion', u'$d'"
+          $c = $c -replace "u'ProductVersion', u'[^']*'", "u'ProductVersion', u'$num'"
+          Set-Content $f $c -Encoding utf8 -NoNewline
+
       - name: Gerar Peregrino DNS.exe
+        if: steps.ver.outputs.existe != 'true'
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed --uac-admin --name "Peregrino DNS" --icon icone.ico --version-file "build-tools\version_info.txt" --add-data "ui;ui" --add-data "icone.ico;." --collect-all webview --hidden-import pystray._win32 peregrino_dns.py
 
       - name: Gerar instalador com Inno Setup
+        if: steps.ver.outputs.existe != 'true'
         shell: pwsh
         run: |
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
@@ -51,6 +83,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup falhou" }
 
       - name: Gerar impressão digital (SHA-256) do instalador
+        if: steps.ver.outputs.existe != 'true'
         shell: pwsh
         run: |
           $f = "instalador\Peregrino-DNS-Instalador-${{ steps.ver.outputs.num }}.exe"
@@ -59,6 +92,7 @@ jobs:
           "$h  Peregrino-DNS-Instalador-${{ steps.ver.outputs.num }}.exe" | Out-File -Encoding ascii "$f.sha256"
 
       - name: Publicar na aba Releases
+        if: steps.ver.outputs.existe != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
