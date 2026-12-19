@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.3 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.4 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -29,7 +29,7 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.3"
+VERSION = "v2.4"
 GITHUB_REPO = "edmilson2016/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
