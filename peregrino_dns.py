@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
@@ -66,10 +67,14 @@ def check_github_update():
         tag = (data.get("tag_name") or "").strip()
         url = (data.get("html_url") or RELEASES_URL).strip()
         if tag and _is_newer_version(tag, VERSION):
-            return dict(available=True, version=tag, url=url)
+            return dict(ok=True, available=True, version=tag, url=url)
+        return dict(ok=True, available=False, version=tag or VERSION, url=url)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return dict(ok=True, available=False, version=VERSION, url=RELEASES_URL)
+        return dict(ok=False, available=False, error=f"HTTP {e.code}")
     except Exception:
-        pass
-    return dict(available=False)
+        return dict(ok=False, available=False, error="sem conexão")
 
 
 
@@ -634,6 +639,9 @@ class Api:
                 self._push("onUpdate", res)
         threading.Thread(target=run, daemon=True).start()
         return True
+
+    def check_update_now(self):
+        return check_github_update()
 
 
 # --------------------------------------------------------------------------- #

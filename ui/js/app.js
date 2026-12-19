@@ -468,19 +468,47 @@ async function refreshCurrent() {
   markActive();
 }
 
+let updateInfo = null;
 function onUpdate(info) {
   if (!info || !info.available) return;
+  updateInfo = info;
   const btn = $('bUpdate');
   if (!btn) return;
   const ver = info.version ? ` (${info.version})` : '';
   $('updTxt').textContent = `Nova versão${ver}`;
-  btn.onclick = () => {
-    const u = info.url || 'https://github.com/edmilson2016/Peregrino-DNS/releases/latest';
+  btn.title = `Baixar nova versão${ver} no GitHub`;
+  btn.classList.add('has-update');
+  toast(`Nova versão disponível${ver}! Clique no botão verde para baixar.`, 'ok');
+}
+async function clickUpdate() {
+  const btn = $('bUpdate');
+  if (!btn) return;
+  if (updateInfo && updateInfo.available) {
+    const u = updateInfo.url || 'https://github.com/edmilson2016/Peregrino-DNS/releases/latest';
     if (window.pywebview && window.pywebview.api && window.pywebview.api.open_url) api().open_url(u);
     else window.open(u, '_blank', 'noopener');
-  };
-  btn.classList.add('show');
-  toast(`Nova versão disponível${ver}! Clique no botão verde para baixar.`, 'ok');
+    return;
+  }
+  btn.disabled = true; btn.classList.add('spin');
+  $('updTxt').textContent = 'Verificando…';
+  try {
+    const r = await api().check_update_now();
+    if (r && r.available) {
+      onUpdate(r);
+    } else if (r && r.ok) {
+      $('updTxt').textContent = 'Atualizado (' + (S.info.version || 'v2.0') + ')';
+      toast(`Você já está na versão mais recente (${S.info.version || 'v2.0'}).`, 'ok');
+      setTimeout(() => { if (!updateInfo) $('updTxt').textContent = 'Verificar atualizações'; }, 3500);
+    } else {
+      $('updTxt').textContent = 'Verificar atualizações';
+      toast('Não foi possível verificar atualizações agora. Verifique sua internet.', 'warn');
+    }
+  } catch (e) {
+    $('updTxt').textContent = 'Verificar atualizações';
+    toast('Não foi possível verificar atualizações agora.', 'warn');
+  } finally {
+    btn.disabled = false; btn.classList.remove('spin');
+  }
 }
 
 /* ---------- liga tudo ---------- */
@@ -531,6 +559,7 @@ async function boot() {
   $('list').addEventListener('scroll', closeCtx);
   toggle('tCustom', 'custom', () => $('custom').classList.toggle('off', !S.custom));
   loadAdapters();
+  if ($('bUpdate')) $('bUpdate').onclick = clickUpdate;
   if (S.info.windows) setInterval(() => { if (!S.testing) refreshCurrent(); }, 5000);   // DNS atual sempre em dia
   if (window.pywebview && window.pywebview.api && window.pywebview.api.check_update) api().check_update();
 }
