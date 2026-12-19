@@ -598,7 +598,7 @@ function onUpdate(info) {
   btn.classList.add('has-update');
   toast(`Nova versão disponível${ver}! Clique no botão verde para atualizar direto.`, 'ok');
 }
-function updDialog(title, msg, pct, kind) {
+function updDialog(title, msg, pct, kind, notes = null) {
   $('mUpdate').classList.add('show');
   if (title != null) $('uT').textContent = title;
   if (msg != null) $('uM').textContent = msg;
@@ -607,6 +607,25 @@ function updDialog(title, msg, pct, kind) {
   bar.classList.toggle('ok', kind === 'ok'); bar.classList.toggle('err', kind === 'err');
   $('uAct').style.display = kind ? '' : 'none';
   $('uPct').style.display = kind ? 'none' : '';
+  const box = $('uNotes'), dlg = $('mUpdate').querySelector('.dialog');
+  if (notes && ((notes.novidades && notes.novidades.length) || (notes.correcoes && notes.correcoes.length))) {
+    let html = '';
+    if (notes.novidades && notes.novidades.length) {
+      html += '<h4 class="n-add">Foi implementado</h4><ul>' +
+        notes.novidades.map(t => `<li>${esc(t)}</li>`).join('') + '</ul>';
+    }
+    if (notes.correcoes && notes.correcoes.length) {
+      html += '<h4 class="n-fix">Foi corrigido</h4><ul class="n-fix-list">' +
+        notes.correcoes.map(t => `<li>${esc(t)}</li>`).join('') + '</ul>';
+    }
+    box.innerHTML = html;
+    box.classList.add('show');
+    dlg.classList.add('has-notes');
+  } else {
+    box.innerHTML = '';
+    box.classList.remove('show');
+    dlg.classList.remove('has-notes');
+  }
 }
 function onUpdateProgress(p) {
   const btn = $('bUpdate');
@@ -679,7 +698,7 @@ async function boot() {
   else if (S.info.admin) { pill.className = 'pill ok'; pill.querySelector('span').textContent = 'Modo administrador'; }
   else { pill.className = 'pill warn'; pill.querySelector('span').textContent = 'Reabrir como administrador'; pill.onclick = () => api().relaunch_admin(); }
   if (S.info.updated) {
-    updDialog('Atualizado com sucesso!', `Você já está usando o Peregrino DNS ${S.info.updated}.`, 100, 'ok');
+    updDialog('Atualizado com sucesso!', `Você já está usando o Peregrino DNS ${S.info.updated}.`, 100, 'ok', S.info.release_notes);
     setTimeout(ding, 300);
   }
   $('mUpdate').onclick = e => { if ((e.target.id === 'mUpdate' && $('uAct').style.display !== 'none') || e.target.hasAttribute('data-close')) $('mUpdate').classList.remove('show'); };
@@ -713,6 +732,10 @@ async function boot() {
   $('aOk').onclick = addOk;
   $('mAdd').onclick = e => { if (e.target.id === 'mAdd' || e.target.hasAttribute('data-close')) $('mAdd').classList.remove('show'); };
   $('bAbout').onclick = () => $('mAbout').classList.add('show');
+  if ($('bNotes')) $('bNotes').onclick = () => {
+    $('mAbout').classList.remove('show');
+    updDialog(`Novidades da versão ${S.info.version}`, 'Veja o que mudou nesta atualização:', 100, 'ok', S.info.release_notes);
+  };
   $('mAbout').onclick = e => { if (e.target.id === 'mAbout' || e.target.closest('[data-close]')) $('mAbout').classList.remove('show'); };
   document.querySelectorAll('[data-url]').forEach(a => a.onclick = e => {
     e.preventDefault();

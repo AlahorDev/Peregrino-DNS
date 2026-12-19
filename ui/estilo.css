@@ -366,6 +366,18 @@ svg{display:block}
 .ubar.ok i{background:linear-gradient(90deg,#16a34a,#4ade80)}
 .ubar.err i{background:var(--red)}
 .upct{margin-top:8px;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.dialog.upd.has-notes{width:470px}
+.unotes{display:none;text-align:left;margin-top:16px;padding:14px 16px;border-radius:12px;
+  background:#0e1524;border:1px solid var(--line);max-height:290px;overflow-y:auto}
+.unotes.show{display:block}
+.unotes h4{font-size:12.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.unotes h4.n-add{color:#60a5fa}
+.unotes h4.n-fix{color:#fbbf24;margin-top:14px}
+.unotes h4.n-fix:first-child{margin-top:0}
+.unotes ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+.unotes li{position:relative;padding-left:15px;font-size:13px;line-height:1.45;color:#cbd5e1}
+.unotes li::before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:50%;background:#60a5fa}
+.unotes .n-fix-list li::before{background:#fbbf24}
 .dialog.upd .actions{justify-content:center;margin-top:14px}
 /* pódio: os 3 mais rápidos depois do teste (efeito vidro transparente flutuante) */
 #mPodium{background:rgba(6,10,20,.38);backdrop-filter:blur(6px) saturate(125%);-webkit-backdrop-filter:blur(6px) saturate(125%)}

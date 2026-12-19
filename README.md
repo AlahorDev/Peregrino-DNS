@@ -39,7 +39,7 @@ Na pasta `build-tools`, dê dois cliques em `build-tools\COMPILAR.bat` (ou execu
 
 ## Gerar o instalador
 
-Na pasta `build-tools`, dê dois cliques em `build-tools\GERAR_INSTALADOR.bat`. Ele instala as dependências, gera o `.exe` e monta o instalador usando `build-tools\instalador.iss` com o [Inno Setup](https://jrsoftware.org/isinfo.php) (que ele mesmo instala via `winget` se faltar). O instalador sai na raiz do projeto em `instalador\Peregrino-DNS-Instalador-2.5.exe`.
+Na pasta `build-tools`, dê dois cliques em `build-tools\GERAR_INSTALADOR.bat`. Ele instala as dependências, gera o `.exe` e monta o instalador usando `build-tools\instalador.iss` com o [Inno Setup](https://jrsoftware.org/isinfo.php) (que ele mesmo instala via `winget` se faltar). O instalador sai na raiz do projeto em `instalador\Peregrino-DNS-Instalador-2.6.exe`.
 
 O instalador coloca o programa em Arquivos de Programas, cria os atalhos no Menu Iniciar e na área de trabalho, tem a opção de abrir junto com o Windows e aparece em "Adicionar ou remover programas" para desinstalar.
 
@@ -81,7 +81,7 @@ O Peregrino DNS utiliza projetos de código aberto incríveis, cada um sob sua r
 
 ## Créditos
 
-- **Peregrino DNS** — Versão 2.5
+- **Peregrino DNS** — Versão 2.6
 - Criado por **Alahor Lab**, com ajuda de ferramentas de IA.
 - Feito no Brasil 🇧🇷
 - Canal no YouTube: [Alahor Lab](https://youtube.com/@AlahorLab) (`youtube.com/@AlahorLab`)

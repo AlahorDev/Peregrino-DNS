@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.5 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.6 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -29,9 +29,23 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.5"
+VERSION = "v2.6"
 GITHUB_REPO = "edmilson2016/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+
+# Notas de atualização mostradas quando o programa reabre após atualizar
+RELEASE_NOTES = {
+    "novidades": [
+        "Escolha do tipo de DNS (Sem filtro, Segurança, Sem anúncios ou Família) antes de testar.",
+        "Pódio dos 3 mais rápidos com efeito de vidro transparente flutuante.",
+        "Ping atualizado ao vivo com 1 casa decimal e mediana no teste de internet.",
+        "Notas de atualização ao reabrir o programa, separando o que foi implementado e o que foi corrigido.",
+    ],
+    "correcoes": [
+        "Corrigida a atualização automática para encerrar a cópia antiga antes de instalar e reabrir o programa sozinho.",
+        "Subtítulo do pódio agora mostra exatamente o tipo de DNS que foi testado.",
+    ],
+}
 
 
 def _ver_tuple(text):
@@ -848,7 +862,7 @@ class Api:
                     windows=IS_WINDOWS, version=VERSION, all_adapters=ALL_ADAPTERS,
                     ipv6=list(IPV6.keys()), settings=self._settings,
                     categories=CATEGORY_NAMES, doh_supported=doh_supported(),
-                    updated=just_updated())
+                    updated=just_updated(), release_notes=RELEASE_NOTES)
 
     def save_setting(self, key, value):
         if key == "filter" and value in ("todos", *CATEGORY_NAMES):
