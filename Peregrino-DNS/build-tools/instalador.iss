@@ -1,0 +1,47 @@
+; Instalador do Peregrino DNS (Inno Setup 6)
+#define AppName "Peregrino DNS"
+#define AppVersion "2.0"
+#define AppExe "Peregrino DNS.exe"
+
+[Setup]
+AppId={{2C15F151-EC69-4CFA-848D-61D7486155B9}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppVerName={#AppName} {#AppVersion}
+AppPublisher=Alahor Lab
+AppPublisherURL=https://youtube.com/@AlahorLab
+DefaultDirName={autopf}\{#AppName}
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=admin
+OutputDir=..\instalador
+OutputBaseFilename=Peregrino-DNS-Instalador-{#AppVersion}
+SetupIconFile=..\icone.ico
+UninstallDisplayIcon={app}\{#AppExe}
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+
+[Languages]
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDescription: "Atalhos:"
+Name: "startup"; Description: "Abrir com o Windows (fica na bandeja)"; GroupDescription: "Opções:"; Flags: unchecked
+
+[Files]
+Source: "..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Desinstalar {#AppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{autostartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: startup
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "Abrir o Peregrino DNS agora"; Flags: nowait postinstall skipifsilent shellexec
+
+[UninstallRun]
+Filename: "taskkill"; Parameters: "/IM ""{#AppExe}"" /F"; Flags: runhidden; RunOnceId: "FecharPeregrino"

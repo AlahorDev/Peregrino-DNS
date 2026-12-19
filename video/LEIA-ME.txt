@@ -1,0 +1,4 @@
+PASTA DO VÍDEO
+
+Esta pasta só tem o vídeo de divulgação do Peregrino DNS.
+Pode apagar a pasta inteira quando quiser: o programa não usa nada daqui.

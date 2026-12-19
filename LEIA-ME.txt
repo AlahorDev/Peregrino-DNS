@@ -1,0 +1,44 @@
+PEREGRINO DNS v2.0
+Testa a velocidade de servidores DNS, troca o DNS do Windows e mede a internet.
+
+
+COMO ABRIR
+  Dê dois cliques em "Abrir Peregrino DNS.bat".
+  Na primeira vez ele instala sozinho o pywebview (precisa de internet).
+  Para trocar o DNS ou limpar o cache, use "Reabrir como administrador".
+
+
+BANDEJA DO WINDOWS (perto do relógio)
+  Fechar a janela não encerra o programa: ele fica na bandeja.
+  Clique com o botão direito no ícone do falcão para:
+    ver o DNS atual, aplicar o mais rápido, trocar de DNS,
+    voltar ao automático, limpar o cache ou sair.
+  Clique duas vezes no ícone para abrir a janela de novo.
+
+
+ORGANIZAÇÃO DA PASTA
+  Abrir Peregrino DNS.bat   atalho para abrir o programa
+  peregrino_dns.py          parte de rede e Windows (testes, troca de DNS, teste de internet)
+  icone.ico                 ícone do programa
+  LEIA-ME.txt               este arquivo
+
+  ui\                       a tela do programa
+    index.html              estrutura da tela
+    estilo.css              cores, tamanhos e efeitos
+    js\ceu.js               painel do céu com o falcão animado
+    js\app.js               lista de servidores, botões, testes e sons
+    imagens\                falcão, batida de asas, fundo e ícone
+    sons\                   aplicar, limpar cache e concluído
+                            (para ter o grito do falcão no início do teste,
+                             coloque um arquivo som.mp3 aqui)
+
+
+SE NÃO ABRIR
+  Abra o terminal nesta pasta e rode:
+    python peregrino_dns.py
+  A mensagem de erro aparece ali.
+
+
+PARA VIRAR .EXE
+  pip install pyinstaller pywebview
+  pyinstaller --onefile --noconsole --icon icone.ico --add-data "ui;ui" --add-data "icone.ico;." --name "Peregrino DNS" peregrino_dns.py

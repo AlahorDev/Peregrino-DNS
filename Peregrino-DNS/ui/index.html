@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Peregrino DNS</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app">
+  <!-- barra lateral -->
+  <aside class="side">
+    <div class="logo">
+      <img src="imagens/logo.png" alt="" style="width:40px;height:40px;filter:drop-shadow(0 0 8px #8b5cf699)">
+      <h1>Peregrino DNS</h1><span class="badge" id="ver">v2.0</span>
+    </div>
+    <nav class="nav">
+      <div class="grp">Testes</div>
+      <button class="primary" id="bTest"><svg viewBox="0 0 24 24"><path d="M12 14l4-4"/><path d="M3.3 14a9 9 0 1 1 17.4 0"/><circle cx="12" cy="14" r="1.3"/></svg><span>Testar DNS</span></button>
+      <button id="bFast"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Aplicar o mais rápido</button>
+      <button id="bNet"><svg viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1"/></svg>Teste de internet</button>
+      <div class="grp">Meu DNS</div>
+      <button id="bApply"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>Aplicar DNS</button>
+      <button id="bReset"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Voltar ao automático</button>
+      <button id="bFlush"><svg viewBox="0 0 24 24"><path d="M14 4l6 6"/><path d="M17 7l-7.5 7.5"/><path d="M9.5 14.5L4 20h6l3-3"/><path d="M8 16l-2-2"/></svg>Limpar cache DNS</button>
+      <div class="grp">Lista</div>
+      <button id="bSearch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Buscar novos DNS</span></button>
+      <button id="bAdd"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Adicionar DNS</button>
+      <button id="bRemove"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>Remover da lista</button>
+    </nav>
+    <div class="grow"></div>
+    <div class="pill off" id="adminPill"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5" stroke="#0e2a1b" stroke-width="2" fill="none" stroke-linecap="round"/></svg><span>Carregando…</span></div>
+    <footer class="credits">
+      <div class="cr-top">
+        <span class="cr-app">Peregrino DNS <b id="crVer">v2.0</b></span>
+        <button class="about-btn" id="bAbout" title="Sobre o Peregrino DNS"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8.5" r=".7" fill="currentColor" stroke="none"/></svg><span>Sobre</span></button>
+      </div>
+      <div class="cr-bot">
+        <span class="cr-br"><svg class="flag-br" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="2.5" fill="#009b3a"/><polygon points="14,2.2 25.2,10 14,17.8 2.8,10" fill="#ffdf00"/><circle cx="14" cy="10" r="4.4" fill="#002776"/><path d="M9.8 9.2a9 9 0 0 1 8.4 1.6" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/></svg>Feito no Brasil</span>
+        <a class="yt-link" href="https://youtube.com/@AlahorLab" data-url="https://youtube.com/@AlahorLab" title="Abrir canal Alahor Lab no YouTube"><svg class="yt-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff1e38" d="M23.2 7.2a3 3 0 0 0-2.1-2.1C19.2 4.6 12 4.6 12 4.6s-7.2 0-9.1.5A3 3 0 0 0 .8 7.2 31.4 31.4 0 0 0 .3 12a31.4 31.4 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 9.1.5 9.1.5s7.2 0 9.1-.5a3 3 0 0 0 2.1-2.1 31.4 31.4 0 0 0 .5-4.8 31.4 31.4 0 0 0-.5-4.8z"/><polygon fill="#fff" points="9.7,15.2 15.8,12 9.7,8.8"/></svg><span>Alahor Lab</span></a>
+      </div>
+    </footer>
+  </aside>
+
+  <!-- principal -->
+  <main class="main">
+    <header class="top">
+      <span class="lbl">Placa de rede</span>
+      <div class="select"><select id="adapter"><option>Todas as placas de rede</option></select></div>
+      <button class="iconbtn" id="bRefresh" title="Atualizar"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></button>
+      <div class="vsep"></div>
+      <div class="current"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>DNS atual: <b id="cur">—</b></div>
+      <div class="space"></div>
+      <div class="toggle" id="tV6"><span>IPv6</span><div class="switch"></div></div>
+    </header>
+
+    <section class="content">
+      <div class="hero">
+        <canvas id="sky"></canvas>
+        <div class="txt"><div class="title" id="hTitle">Pronto para voar</div>
+          <div class="sub" id="hSub">Clique em “Testar DNS” para medir todos os servidores</div></div>
+        <div class="big" id="hBig"></div>
+        <div class="bar"><div class="fill" id="hFill"></div></div>
+      </div>
+
+      <div class="listhead"><h2>Servidores DNS disponíveis</h2><span id="count"></span></div>
+      <div class="list" id="list"></div>
+
+      <div class="custom off" id="custom">
+        <div class="head"><h3>DNS personalizado</h3><div class="toggle" id="tCustom"><div class="switch"></div></div></div>
+        <div class="fields">
+          <label>Primário</label><input id="cP" placeholder="1.1.1.1" spellcheck="false">
+          <button class="btn" data-test="cP">Testar</button><span class="res" id="cP_r"></span>
+          <label>Secundário</label><input id="cS" placeholder="1.0.0.1" spellcheck="false">
+          <button class="btn" data-test="cS">Testar</button><span class="res" id="cS_r"></span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="status"><span id="status">Carregando…</span>
+      <span class="net"><i id="netDot"></i><span id="net">Aguardando teste</span></span></footer>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<div class="modal" id="mSpeed"><div class="dialog speed">
+  <div class="top2"><h3>Teste de internet</h3><button class="x" data-close>×</button></div>
+  <div class="gauge">
+    <svg viewBox="0 0 340 240">
+      <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".6" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <path id="gTrack" d="" fill="none" stroke="#1d2533" stroke-width="16" stroke-linecap="round"/>
+      <path id="gFill" d="" fill="none" stroke="url(#gg)" stroke-width="16" stroke-linecap="round" filter="url(#glow)"/>
+      <g id="gTicks"></g>
+    </svg>
+    <canvas id="gBird"></canvas>
+    <div class="val"><b id="spVal">0</b><span>Mbps</span></div>
+  </div>
+  <div class="phase" id="spPhase">Clique em iniciar para medir sua internet</div>
+  <div class="stats">
+    <div class="stat" id="stPing"><small><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg>Ping</small><b><span id="vPing">—</span><em>ms</em></b><i id="vJit"></i></div>
+    <div class="stat" id="stDown"><small><svg viewBox="0 0 24 24"><path d="M12 4v16M5 13l7 7 7-7"/></svg>Download</small><b><span id="vDown">—</span><em>Mbps</em></b><i></i></div>
+    <div class="stat" id="stUp"><small><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg>Upload</small><b><span id="vUp">—</span><em>Mbps</em></b><i></i></div>
+  </div>
+  <button class="btn blue go" id="spGo">Iniciar teste</button>
+  <div class="note">Medido com os servidores da Cloudflare · usa um pouco da sua internet (uns 100 a 500 MB em conexões rápidas)</div>
+</div></div>
+
+<div class="ctx" id="ctx">
+  <div class="hd" id="ctxHd"></div>
+  <button data-act="apply"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>Aplicar este DNS</button>
+  <button data-act="primary"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Usar como primário (manual)</button>
+  <button data-act="secondary"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>Usar como secundário (manual)</button>
+  <div class="sep"></div>
+  <button data-act="test"><svg viewBox="0 0 24 24"><path d="M12 14l4-4"/><path d="M3.3 14a9 9 0 1 1 17.4 0"/></svg>Testar só este</button>
+  <button data-act="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copiar endereços</button>
+  <button data-act="trust" id="ctxTrust"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.4 8.4-8 9-4.6-.6-8-4-8-9V6z"/></svg>Marcar como confiável</button>
+  <div class="sep"></div>
+  <button data-act="remove" class="danger"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 12h10l1-12M9 7V4h6v3"/></svg>Remover da lista</button>
+</div>
+
+<div class="modal" id="mAdd"><div class="dialog">
+  <h3>Adicionar DNS</h3><p>Coloque o nome e os endereços do servidor.</p>
+  <div class="f"><label>Nome</label><input id="aN" placeholder="Meu DNS"></div>
+  <div class="f"><label>DNS primário</label><input id="aP" placeholder="8.8.8.8"></div>
+  <div class="f"><label>DNS secundário (opcional)</label><input id="aS" placeholder="8.8.4.4"></div>
+  <div class="err" id="aErr"></div>
+  <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn blue" id="aOk">Adicionar</button></div>
+</div></div>
+
+<div class="modal" id="mConfirm"><div class="dialog">
+  <h3 id="cfT"></h3><p id="cfM"></p>
+  <div class="actions"><button class="btn" data-close>Cancelar</button><button class="btn blue" id="cfOk">Confirmar</button></div>
+</div></div>
+
+<div class="modal" id="mAbout"><div class="dialog about">
+  <div class="ab-head">
+    <div class="ab-brand">
+      <img src="imagens/logo.png" alt="">
+      <div>
+        <h3>Peregrino DNS</h3>
+        <span class="ab-ver">Versão <b id="abVer">2.0</b></span>
+      </div>
+    </div>
+    <button class="x" data-close title="Fechar">×</button>
+  </div>
+  <p class="ab-desc">Testador e trocador de DNS para Windows — rápido, seguro e gratuito.</p>
+  <div class="ab-cards">
+    <div class="ab-origin">
+      <svg class="flag-br lg" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="2.5" fill="#009b3a"/><polygon points="14,2.2 25.2,10 14,17.8 2.8,10" fill="#ffdf00"/><circle cx="14" cy="10" r="4.4" fill="#002776"/><path d="M9.8 9.2a9 9 0 0 1 8.4 1.6" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/></svg>
+      <span>Feito no Brasil · por <b>Alahor Lab</b></span>
+    </div>
+    <a class="ab-yt" href="https://youtube.com/@AlahorLab" data-url="https://youtube.com/@AlahorLab" title="Abrir canal Alahor Lab no YouTube">
+      <svg class="yt-ico lg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff1e38" d="M23.2 7.2a3 3 0 0 0-2.1-2.1C19.2 4.6 12 4.6 12 4.6s-7.2 0-9.1.5A3 3 0 0 0 .8 7.2 31.4 31.4 0 0 0 .3 12a31.4 31.4 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 9.1.5 9.1.5s7.2 0 9.1-.5a3 3 0 0 0 2.1-2.1 31.4 31.4 0 0 0 .5-4.8 31.4 31.4 0 0 0-.5-4.8z"/><polygon fill="#fff" points="9.7,15.2 15.8,12 9.7,8.8"/></svg>
+      <div class="ab-yt-txt">
+        <strong>Alahor Lab</strong>
+        <small>youtube.com/@AlahorLab</small>
+      </div>
+      <svg class="ab-ext" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M10 14L19 5"/><path d="M19 14v5H5V5h5"/></svg>
+    </a>
+  </div>
+  <div class="actions"><button class="btn blue" data-close>Fechar</button></div>
+</div></div>
+
+<script src="js/ceu.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
