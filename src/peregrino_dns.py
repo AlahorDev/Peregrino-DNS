@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Peregrino DNS v2.8 - testador e trocador de DNS para Windows.
+Peregrino DNS v2.9 - testador e trocador de DNS para Windows.
 
 Autor: Alahor Lab — https://youtube.com/@AlahorLab
 Copyright (c) 2026 Alahor Lab — Licença MIT
@@ -30,20 +30,23 @@ import urllib.request
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = "v2.8"
+VERSION = "v2.9"
 GITHUB_REPO = "AlahorDev/Peregrino-DNS"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
 
 # Notas de atualização mostradas quando o programa reabre após atualizar
 RELEASE_NOTES = {
     "novidades": [
-        "Teste de internet agora busca automaticamente o servidor Speedtest mais próximo da sua cidade/operadora, com reserva automática na Cloudflare.",
-        "Nome do servidor selecionado aparece ao vivo na janela do Teste de Internet.",
-        "Otimização de desempenho: animações e consultas pausam ao minimizar para a bandeja, liberando memória sem perder qualidade.",
+        "Raio-X do DNS: audita em 1 clique a velocidade, criptografia (DoH), sequestro de DNS e proteção ativa da sua conexão.",
+        "Modos rápidos em 1 clique (na tela e na bandeja): Modo Jogo, Modo Blindado e Modo Família.",
+        "Piloto automático inteligente: monitora o DNS em segundo plano e troca sozinho para o mais rápido se falhar ou ficar lento.",
+        "Suporte a 6 idiomas (Português, Inglês, Espanhol, Francês, Alemão e Italiano) com detecção automática e seletor na barra lateral.",
+        "Catálogo oficial expandido para 39 servidores DNS confiáveis (incluindo DNS4EU, Control D, CIRA Canadian Shield, UltraDNS e DNS.SB) com ampla cobertura de IPv6 e DoH.",
+        "Interface reorganizada: barra lateral mais limpa, ações da lista ao lado dos servidores, botão rápido 'Aplicar' na linha, contraste melhorado e painel de DNS personalizado recolhível.",
     ],
     "correcoes": [
-        "Corrigido o congelamento ('Não está respondendo') ao fechar a janela para a bandeja.",
-        "Atualizado o endereço oficial do projeto para AlahorDev/Peregrino-DNS.",
+        "Removida entrada duplicada no catálogo seguro de servidores DNS.",
+        "Ações da lista desabilitadas automaticamente quando nenhum servidor está selecionado.",
     ],
 }
 
@@ -111,12 +114,35 @@ IPV6 = {
     "Cloudflare (bloqueia malware)": ("2606:4700:4700::1112", "2606:4700:4700::1002"),
     "Cloudflare (familia)": ("2606:4700:4700::1113", "2606:4700:4700::1003"),
     "Quad9": ("2620:fe::fe", "2620:fe::9"),
+    "Quad9 (sem filtro)": ("2620:fe::10", "2620:fe::fe:10"),
+    "Quad9 (com ECS)": ("2620:fe::11", "2620:fe::fe:11"),
     "OpenDNS": ("2620:119:35::35", "2620:119:53::53"),
+    "OpenDNS FamilyShield": ("2620:119:35::123", "2620:119:53::123"),
+    "OpenDNS (sem filtro)": ("2620:0:ccc::2", "2620:0:ccd::2"),
     "AdGuard (bloqueia anuncios)": ("2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"),
     "AdGuard (familia)": ("2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff"),
+    "AdGuard (sem filtro)": ("2a10:50c0::1:ff", "2a10:50c0::2:ff"),
     "CleanBrowsing (familia)": ("2a0d:2a00:1::", "2a0d:2a00:2::"),
     "CleanBrowsing (adulto)": ("2a0d:2a00:1::1", "2a0d:2a00:2::1"),
     "CleanBrowsing (seguranca)": ("2a0d:2a00:1::2", "2a0d:2a00:2::2"),
+    "Control D": ("2606:1a40::", "2606:1a40:1::"),
+    "Control D (bloqueia malware)": ("2606:1a40::1", "2606:1a40:1::1"),
+    "Control D (sem anuncios)": ("2606:1a40::2", "2606:1a40:1::2"),
+    "Control D (familia)": ("2606:1a40::4", "2606:1a40:1::4"),
+    "DNS4EU (seguranca)": ("2a13:1001::86:54:11:1", "2a13:1001::86:54:11:201"),
+    "DNS4EU (sem anuncios)": ("2a13:1001::86:54:11:13", "2a13:1001::86:54:11:213"),
+    "DNS4EU (familia)": ("2a13:1001::86:54:11:12", "2a13:1001::86:54:11:212"),
+    "DNS4EU (familia + sem anuncios)": ("2a13:1001::86:54:11:11", "2a13:1001::86:54:11:211"),
+    "DNS4EU (sem filtro)": ("2a13:1001::86:54:11:100", "2a13:1001::86:54:11:200"),
+    "CIRA Canadian Shield": ("2620:10a:80bb::10", "2620:10a:80bc::10"),
+    "CIRA Canadian Shield (seguranca)": ("2620:10a:80bb::20", "2620:10a:80bc::20"),
+    "CIRA Canadian Shield (familia)": ("2620:10a:80bb::30", "2620:10a:80bc::30"),
+    "UltraDNS (seguranca)": ("2610:a1:1018::2", "2610:a1:1019::2"),
+    "UltraDNS (familia)": ("2610:a1:1018::3", "2610:a1:1019::3"),
+    "DNS.SB": ("2a09::", "2a11::"),
+    "Quad101 (TWNIC)": ("2001:de4::101", "2001:de4::102"),
+    "DNS.WATCH": ("2001:1608:10:25::1c04:b12f", "2001:1608:10:25::9249:d69b"),
+    "Hurricane Electric": ("2001:470:20::2", ""),
 }
 ALL_ADAPTERS = "Todas as placas de rede"
 
@@ -146,10 +172,15 @@ CATEGORY = {
     "9.9.9.9": "seguranca", "208.67.222.222": "seguranca", "208.67.222.123": "familia",
     "94.140.14.14": "anuncios", "94.140.14.15": "familia", "185.228.168.9": "seguranca",
     "185.228.168.168": "familia", "185.228.168.10": "familia", "8.26.56.26": "seguranca",
-    "76.76.2.0": "livre", "76.76.2.1": "seguranca", "9.9.9.10": "livre", "9.9.9.11": "seguranca",
+    "76.76.2.0": "livre", "76.76.2.1": "seguranca", "76.76.2.2": "anuncios", "76.76.2.4": "familia",
+    "9.9.9.10": "livre", "9.9.9.11": "seguranca",
     "94.140.14.140": "livre", "208.67.222.2": "livre", "64.6.64.6": "livre", "84.200.69.80": "livre",
-    "76.76.19.19": "anuncios", "149.112.121.10": "livre", "101.101.101.101": "livre",
+    "76.76.19.19": "anuncios", "149.112.121.10": "livre", "149.112.121.20": "seguranca",
+    "149.112.121.30": "familia", "101.101.101.101": "livre",
     "95.85.95.85": "livre", "74.82.42.42": "livre", "195.46.39.39": "seguranca",
+    "86.54.11.1": "seguranca", "86.54.11.13": "anuncios", "86.54.11.12": "familia",
+    "86.54.11.11": "familia", "86.54.11.100": "livre",
+    "156.154.70.2": "seguranca", "156.154.70.3": "familia", "185.222.222.222": "livre",
 }
 CATEGORY_NAMES = {"livre": "Sem filtro", "seguranca": "Segurança",
                   "anuncios": "Sem anúncios", "familia": "Família"}
@@ -161,18 +192,30 @@ _DOH = {
     "https://security.cloudflare-dns.com/dns-query": ["1.1.1.2", "1.0.0.2", "2606:4700:4700::1112", "2606:4700:4700::1002"],
     "https://family.cloudflare-dns.com/dns-query": ["1.1.1.3", "1.0.0.3", "2606:4700:4700::1113", "2606:4700:4700::1003"],
     "https://dns.quad9.net/dns-query": ["9.9.9.9", "149.112.112.112", "2620:fe::fe", "2620:fe::9"],
-    "https://dns10.quad9.net/dns-query": ["9.9.9.10", "149.112.112.10"],
-    "https://dns11.quad9.net/dns-query": ["9.9.9.11", "149.112.112.11"],
+    "https://dns10.quad9.net/dns-query": ["9.9.9.10", "149.112.112.10", "2620:fe::10", "2620:fe::fe:10"],
+    "https://dns11.quad9.net/dns-query": ["9.9.9.11", "149.112.112.11", "2620:fe::11", "2620:fe::fe:11"],
     "https://doh.opendns.com/dns-query": ["208.67.222.222", "208.67.220.220", "2620:119:35::35", "2620:119:53::53"],
-    "https://doh.familyshield.opendns.com/dns-query": ["208.67.222.123", "208.67.220.123"],
+    "https://doh.familyshield.opendns.com/dns-query": ["208.67.222.123", "208.67.220.123", "2620:119:35::123", "2620:119:53::123"],
     "https://dns.adguard-dns.com/dns-query": ["94.140.14.14", "94.140.15.15", "2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"],
     "https://family.adguard-dns.com/dns-query": ["94.140.14.15", "94.140.15.16", "2a10:50c0::bad1:ff", "2a10:50c0::bad2:ff"],
-    "https://unfiltered.adguard-dns.com/dns-query": ["94.140.14.140", "94.140.14.141"],
+    "https://unfiltered.adguard-dns.com/dns-query": ["94.140.14.140", "94.140.14.141", "2a10:50c0::1:ff", "2a10:50c0::2:ff"],
     "https://doh.cleanbrowsing.org/doh/security-filter/": ["185.228.168.9", "185.228.169.9", "2a0d:2a00:1::2", "2a0d:2a00:2::2"],
     "https://doh.cleanbrowsing.org/doh/family-filter/": ["185.228.168.168", "185.228.169.168", "2a0d:2a00:1::", "2a0d:2a00:2::"],
     "https://doh.cleanbrowsing.org/doh/adult-filter/": ["185.228.168.10", "185.228.169.11", "2a0d:2a00:1::1", "2a0d:2a00:2::1"],
-    "https://freedns.controld.com/p0": ["76.76.2.0", "76.76.10.0"],
-    "https://freedns.controld.com/p1": ["76.76.2.1", "76.76.10.1"],
+    "https://freedns.controld.com/p0": ["76.76.2.0", "76.76.10.0", "2606:1a40::", "2606:1a40:1::"],
+    "https://freedns.controld.com/p1": ["76.76.2.1", "76.76.10.1", "2606:1a40::1", "2606:1a40:1::1"],
+    "https://freedns.controld.com/p2": ["76.76.2.2", "76.76.10.2", "2606:1a40::2", "2606:1a40:1::2"],
+    "https://freedns.controld.com/family": ["76.76.2.4", "76.76.10.4", "2606:1a40::4", "2606:1a40:1::4"],
+    "https://protective.joindns4.eu/dns-query": ["86.54.11.1", "86.54.11.201", "2a13:1001::86:54:11:1", "2a13:1001::86:54:11:201"],
+    "https://noads.joindns4.eu/dns-query": ["86.54.11.13", "86.54.11.213", "2a13:1001::86:54:11:13", "2a13:1001::86:54:11:213"],
+    "https://child.joindns4.eu/dns-query": ["86.54.11.12", "86.54.11.212", "2a13:1001::86:54:11:12", "2a13:1001::86:54:11:212"],
+    "https://child-noads.joindns4.eu/dns-query": ["86.54.11.11", "86.54.11.211", "2a13:1001::86:54:11:11", "2a13:1001::86:54:11:211"],
+    "https://unfiltered.joindns4.eu/dns-query": ["86.54.11.100", "86.54.11.200", "2a13:1001::86:54:11:100", "2a13:1001::86:54:11:200"],
+    "https://private.canadianshield.cira.ca/dns-query": ["149.112.121.10", "149.112.122.10", "2620:10a:80bb::10", "2620:10a:80bc::10"],
+    "https://protected.canadianshield.cira.ca/dns-query": ["149.112.121.20", "149.112.122.20", "2620:10a:80bb::20", "2620:10a:80bc::20"],
+    "https://family.canadianshield.cira.ca/dns-query": ["149.112.121.30", "149.112.122.30", "2620:10a:80bb::30", "2620:10a:80bc::30"],
+    "https://doh.dns.sb/dns-query": ["185.222.222.222", "45.11.45.11", "2a09::", "2a11::"],
+    "https://dns.twnic.tw/dns-query": ["101.101.101.101", "101.102.103.104", "2001:de4::101", "2001:de4::102"],
 }
 DOH_TEMPLATES = {ip: tpl for tpl, ips in _DOH.items() for ip in ips}
 
@@ -623,13 +666,24 @@ SAFE_CATALOG = [
     ("Quad9 (com ECS)", "9.9.9.11", "149.112.112.11"),
     ("AdGuard (sem filtro)", "94.140.14.140", "94.140.14.141"),
     ("OpenDNS (sem filtro)", "208.67.222.2", "208.67.220.2"),
-    ("CleanBrowsing (familia)", "185.228.168.168", "185.228.169.168"),
     ("CleanBrowsing (adulto)", "185.228.168.10", "185.228.169.11"),
     ("Control D (bloqueia malware)", "76.76.2.1", "76.76.10.1"),
+    ("Control D (sem anuncios)", "76.76.2.2", "76.76.10.2"),
+    ("Control D (familia)", "76.76.2.4", "76.76.10.4"),
+    ("DNS4EU (seguranca)", "86.54.11.1", "86.54.11.201"),
+    ("DNS4EU (sem anuncios)", "86.54.11.13", "86.54.11.213"),
+    ("DNS4EU (familia)", "86.54.11.12", "86.54.11.212"),
+    ("DNS4EU (familia + sem anuncios)", "86.54.11.11", "86.54.11.211"),
+    ("DNS4EU (sem filtro)", "86.54.11.100", "86.54.11.200"),
     ("UltraDNS", "64.6.64.6", "64.6.65.6"),
+    ("UltraDNS (seguranca)", "156.154.70.2", "156.154.71.2"),
+    ("UltraDNS (familia)", "156.154.70.3", "156.154.71.3"),
+    ("DNS.SB", "185.222.222.222", "45.11.45.11"),
     ("DNS.WATCH", "84.200.69.80", "84.200.70.40"),
     ("Alternate DNS", "76.76.19.19", "76.223.122.150"),
     ("CIRA Canadian Shield", "149.112.121.10", "149.112.122.10"),
+    ("CIRA Canadian Shield (seguranca)", "149.112.121.20", "149.112.122.20"),
+    ("CIRA Canadian Shield (familia)", "149.112.121.30", "149.112.122.30"),
     ("Quad101 (TWNIC)", "101.101.101.101", "101.102.103.104"),
     ("Gcore", "95.85.95.85", "2.56.220.2"),
     ("Hurricane Electric", "74.82.42.42", ""),
@@ -874,7 +928,8 @@ def just_updated():
 
 
 SETTINGS_FILE = os.path.join(os.path.expanduser("~"), "peregrino_dns_config.json")
-SETTINGS_DEFAULT = {"filter": "todos", "encrypt": False}
+SETTINGS_DEFAULT = {"filter": "todos", "encrypt": False, "autopilot": False, "lang": ""}
+SUPPORTED_LANGS = ("pt-BR", "en", "es", "fr", "de", "it")
 
 
 def load_settings():
@@ -886,6 +941,9 @@ def load_settings():
             if data.get("filter") in ("todos", *CATEGORY_NAMES):
                 cfg["filter"] = data["filter"]
             cfg["encrypt"] = bool(data.get("encrypt", False))
+            cfg["autopilot"] = bool(data.get("autopilot", False))
+            if data.get("lang") in SUPPORTED_LANGS:
+                cfg["lang"] = data["lang"]
     except (OSError, ValueError):
         pass
     return cfg
@@ -958,6 +1016,10 @@ class Api:
             self._settings["filter"] = value
         elif key == "encrypt":
             self._settings["encrypt"] = bool(value)
+        elif key == "autopilot":
+            self._settings["autopilot"] = bool(value)
+        elif key == "lang" and value in SUPPORTED_LANGS:
+            self._settings["lang"] = value
         else:
             return False
         save_settings(self._settings)
@@ -1117,6 +1179,143 @@ class Api:
             return dict(ok=False, need_admin=True)
         code, _, err = flush_dns()
         return dict(ok=code == 0, error=err)
+
+    def run_xray(self, adapter):
+        """Raio-X do DNS: verifica velocidade, criptografia (DoH), sequestro e bloqueios."""
+        info = current_info(adapter) if (IS_WINDOWS and adapter) else dict(addrs=[], enc=[])
+        addrs = info.get("addrs") or []
+        enc = info.get("enc") or []
+        v4 = [a for a in addrs if ":" not in a]
+        primary = v4[0] if v4 else (addrs[0] if addrs else "")
+        srv = next((s for s in self._servers if s["primary"] == primary), None) if primary else None
+        dns_label = srv["name"] if srv else (primary or "Automático (operadora/roteador)")
+        cat = srv["cat"] if srv else CATEGORY.get(primary, "outro")
+
+        # 1. Velocidade do DNS atual
+        ms = None
+        if v4:
+            ms = dns_query_ms(v4[0], "google.com", timeout=2.0)
+        else:
+            t0 = time.perf_counter()
+            try:
+                socket.getaddrinfo("google.com", 80)
+                ms = (time.perf_counter() - t0) * 1000
+            except OSError:
+                ms = None
+        if ms is None:
+            speed = dict(state="err", title="Velocidade do DNS",
+                         detail="Não respondeu ao teste. Verifique sua conexão.")
+        elif ms < 40:
+            speed = dict(state="ok", title=f"Velocidade ótima ({ms:.0f} ms)",
+                         detail=f"Usando {dns_label}. Resposta bem rápida.")
+        elif ms < 90:
+            speed = dict(state="warn", title=f"Velocidade razoável ({ms:.0f} ms)",
+                         detail=f"Usando {dns_label}. Você pode testar outros servidores para ganhar agilidade.")
+        else:
+            speed = dict(state="err", title=f"Velocidade lenta ({ms:.0f} ms)",
+                         detail=f"Usando {dns_label}. Vale rodar “Testar DNS” e trocar por um mais rápido.")
+
+        # 2. Criptografia (DoH)
+        if enc:
+            doh = dict(state="ok", title="DNS criptografado (DoH ativo)",
+                       detail="Suas consultas estão protegidas: a operadora não vê os sites que você acessa.")
+        elif doh_supported():
+            doh = dict(state="warn", title="Sem criptografia (DoH desligado)",
+                       detail="Ligue “Criptografar” no topo e aplique um servidor compatível (ex.: Cloudflare, Google, Quad9, AdGuard).")
+        else:
+            doh = dict(state="warn", title="Criptografia indisponível neste Windows",
+                       detail="O DNS criptografado nativo do sistema existe a partir do Windows 11.")
+
+        # 3. Sequestro de DNS (endereços inexistentes)
+        if v4:
+            honest = is_honest(v4[0])
+        else:
+            try:
+                socket.getaddrinfo(f"{_rand_label()}.invalid", 80)
+                honest = False
+            except OSError:
+                honest = True
+        if honest:
+            hijack = dict(state="ok", title="Sem sequestro de DNS",
+                          detail="Endereços que não existem são rejeitados corretamente (sem redirecionamento).")
+        else:
+            hijack = dict(state="err", title="Possível sequestro de DNS",
+                          detail="Seu DNS devolveu um endereço para um site inexistente. Troque para um servidor confiável.")
+
+        # 4. Proteção / bloqueios na prática
+        ad_blocked = False
+        if v4:
+            q = dns_query_full(v4[0], "doubleclick.net", timeout=1.8)
+            if q:
+                rcode, ancount = q
+                ad_blocked = (rcode == 3) or (rcode == 0 and ancount == 0)
+        cat_desc = {
+            "livre": ("Sem filtro (foco em velocidade)", "ok",
+                      "Resolve tudo o mais rápido possível, sem bloquear anúncios nem conteúdo."),
+            "seguranca": ("Proteção contra golpes e vírus", "ok",
+                          "Bloqueia sites maliciosos, phishing e malware conhecidos."),
+            "anuncios": ("Bloqueio de anúncios e rastreadores", "ok",
+                         "Bloqueia anúncios, rastreadores e sites maliciosos." +
+                         (" Confirmado no teste prático." if ad_blocked else "")),
+            "familia": ("Proteção Família (+18 bloqueado)", "ok",
+                        "Bloqueia sites adultos (+18), golpes e vírus."),
+        }
+        if cat in cat_desc:
+            pt, ps, pd = cat_desc[cat]
+            prot = dict(state=ps, title=pt, detail=pd)
+        elif ad_blocked:
+            prot = dict(state="ok", title="Bloqueio de anúncios detectado",
+                        detail="O DNS atual bloqueou um domínio de rastreamento no teste prático.")
+        else:
+            prot = dict(state="warn", title="Sem proteção extra identificada",
+                        detail="Use o Modo Blindado ou Modo Família se quiser bloquear golpes, anúncios ou conteúdo +18.")
+
+        checks = [speed, doh, hijack, prot]
+        score = sum(1 for c in checks if c["state"] == "ok")
+        return dict(ok=True, dns=dns_label, primary=primary, ms=ms, score=score, total=len(checks), checks=checks)
+
+    def apply_mode(self, adapter, mode, use_v6=False):
+        """Aplica um modo pronto em 1 clique: jogo, blindado ou familia."""
+        modes = {
+            "jogo": dict(cat="livre", enc=False, flush=True, label="Modo Jogo"),
+            "blindado": dict(cat="seguranca", enc=True, flush=False, label="Modo Blindado"),
+            "familia": dict(cat="familia", enc=True, flush=False, label="Modo Família"),
+        }
+        cfg = modes.get(mode)
+        if not cfg:
+            return dict(ok=False, error="Modo desconhecido.")
+        if not IS_WINDOWS:
+            return dict(ok=False, error="A troca de DNS só funciona no Windows.")
+        if not is_admin():
+            return dict(ok=False, need_admin=True)
+        pool = [s for s in self._servers if s.get("trusted") and s.get("cat") == cfg["cat"]]
+        if not pool:
+            return dict(ok=False, error="Nenhum servidor confiável encontrado para este modo.")
+        with ThreadPoolExecutor(max_workers=8) as ex:
+            times = list(ex.map(lambda s: test_server(s["primary"])[0], pool))
+        ok = sorted([(m, s) for m, s in zip(times, pool) if m is not None], key=lambda x: x[0])
+        if not ok:
+            return dict(ok=False, error="Nenhum servidor respondeu. Verifique sua internet.")
+        ms, best = ok[0]
+        sec = best["secondary"]
+        if not sec:
+            prov = lambda srv: srv["name"].split(" (")[0].split(" ")[0].lower()
+            other = next((x[1] for x in ok[1:] if prov(x[1]) != prov(best)), None)
+            sec = other["primary"] if other else ""
+        want_enc = cfg["enc"] and doh_supported()
+        self.save_setting("filter", cfg["cat"])
+        if cfg["enc"]:
+            self.save_setting("encrypt", want_enc)
+        res = self.apply(adapter or ALL_ADAPTERS, best["name"], best["primary"], sec, bool(use_v6), want_enc)
+        if res.get("ok") and cfg["flush"]:
+            flush_dns()
+        res.update(mode=mode, label=cfg["label"], server=best["name"], primary=best["primary"],
+                   ms=ms, cat=cfg["cat"], flushed=cfg["flush"])
+        return res
+
+    def set_autopilot(self, on):
+        self.save_setting("autopilot", bool(on))
+        return dict(ok=True, autopilot=self._settings["autopilot"])
 
     def speedtest(self):
         if getattr(self, "_speed_running", False):
@@ -1329,9 +1528,41 @@ def start_tray(api):
         state["dns"] = ", ".join(v4 or d) or "automático"
 
     def dns_loop():
+        bad_streak = 0
+        last_check = 0.0
         while not getattr(api, "_quitting", False):
             try:
                 update_dns()
+                now = time.time()
+                if (api._settings.get("autopilot") and IS_WINDOWS and is_admin()
+                        and not state["busy"] and not api._testing and now - last_check >= 60):
+                    last_check = now
+                    cur = [x for x in current_dns(ALL_ADAPTERS) if ":" not in x]
+                    if cur:
+                        ms = quick_ping(cur[0])
+                        if ms is None or ms > 150:
+                            bad_streak += 1
+                        else:
+                            bad_streak = 0
+                        if bad_streak >= 2:
+                            bad_streak = 0
+                            flt = api._settings.get("filter", "todos")
+                            pool = [s for s in api._servers if s.get("trusted") and s["primary"] != cur[0] and
+                                    (s.get("cat") == flt if flt != "todos" else s.get("cat") != "familia")]
+                            with ThreadPoolExecutor(max_workers=6) as ex:
+                                times = list(ex.map(lambda s: quick_ping(s["primary"]), pool))
+                            ok = sorted([(m, s) for m, s in zip(times, pool) if m is not None], key=lambda x: x[0])
+                            if ok and (ms is None or ok[0][0] < ms * 0.7):
+                                best_ms, best = ok[0]
+                                res = api.apply(ALL_ADAPTERS, best["name"], best["primary"],
+                                                best["secondary"], False, api._settings.get("encrypt", False))
+                                if res.get("ok"):
+                                    motivo = "não respondeu" if ms is None else f"ficou lento ({ms:.0f} ms)"
+                                    msg = f"Piloto automático: DNS anterior {motivo}. Troquei para {best['name']} ({best_ms:.0f} ms)."
+                                    notify(msg)
+                                    api._push("onAutoSwitch", dict(msg=msg, server=best["name"], ms=best_ms))
+                                    update_dns()
+                                    refresh_ui()
             except Exception:
                 pass
             time.sleep(10)
@@ -1428,13 +1659,53 @@ def start_tray(api):
                 pass
             threading.Thread(target=api._push, args=("setPaused", False), daemon=True).start()
 
+    def run_mode_tray(mode_key):
+        def act(icon, item):
+            if state["busy"] or not can_change():
+                return
+            state["busy"] = True
+            names = {"jogo": "Modo Jogo", "blindado": "Modo Blindado", "familia": "Modo Família"}
+            notify(f"Ativando {names.get(mode_key, mode_key)}…")
+
+            def run():
+                try:
+                    r = api.apply_mode(ALL_ADAPTERS, mode_key, False)
+                    if r.get("ok"):
+                        extra = " · cache limpo" if r.get("flushed") else ""
+                        enc_txt = " · criptografado" if r.get("enc") else ""
+                        notify(f"{r['label']}: {r['server']} ({r['ms']:.0f} ms){extra}{enc_txt}")
+                    else:
+                        notify("Não consegui ativar: " + (r.get("error") or "erro")[:120])
+                    update_dns()
+                    refresh_ui()
+                finally:
+                    state["busy"] = False
+            threading.Thread(target=run, daemon=True).start()
+        return act
+
+    def toggle_autopilot_tray(icon, item):
+        on = not api._settings.get("autopilot", False)
+        api.set_autopilot(on)
+        notify("Piloto automático ligado: vou vigiar seu DNS." if on else "Piloto automático desligado.")
+        api._push("onAutoPilot", dict(autopilot=on))
+
     def servers_menu():
         return [Item(s["name"] + ("" if s.get("trusted") else "  (não verificado)"), apply_server(s))
                 for s in api._servers[:30]]
 
+    modes_menu = Menu(
+        Item("Modo Jogo (máxima velocidade)", run_mode_tray("jogo")),
+        Item("Modo Blindado (segurança + DoH)", run_mode_tray("blindado")),
+        Item("Modo Família (bloqueia +18)", run_mode_tray("familia")),
+    )
+
     menu = Menu(
         Item("Abrir Peregrino DNS", show, default=True),
         Item(lambda item: "DNS atual: " + state["dns"], None, enabled=False),
+        Menu.SEPARATOR,
+        Item("Modos rápidos", modes_menu),
+        Item("Piloto automático", toggle_autopilot_tray,
+             checked=lambda item: bool(api._settings.get("autopilot", False))),
         Menu.SEPARATOR,
         Item("Aplicar o mais rápido", fastest),
         Item("Trocar DNS", Menu(servers_menu)),

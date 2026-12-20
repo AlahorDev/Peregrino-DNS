@@ -1,7 +1,7 @@
 ; Instalador do Peregrino DNS (Inno Setup 6)
 #define AppName "Peregrino DNS"
 #ifndef AppVersion
-  #define AppVersion "2.8"
+  #define AppVersion "2.9"
 #endif
 #define AppExe "Peregrino DNS.exe"
 
@@ -18,7 +18,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 OutputDir=..\instalador
 OutputBaseFilename=Peregrino-DNS-Instalador-{#AppVersion}
-SetupIconFile=..\icone.ico
+SetupIconFile=..\src\icone.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/max
 SolidCompression=yes

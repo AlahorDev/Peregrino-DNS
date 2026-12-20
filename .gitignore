@@ -1,9 +1,13 @@
+# Python
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+
+# Saidas da compilacao (PyInstaller / Inno Setup)
 build/
 dist/
 instalador/
 *.spec
 *.log
 compilar_log.txt
-.venv/

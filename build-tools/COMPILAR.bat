@@ -15,7 +15,7 @@ python -m pip install -r requirements.txt pyinstaller >> "%LOG%" 2>&1
 if errorlevel 1 goto erro
 
 echo  [2/2] Gerando o Peregrino DNS.exe... (leva de 2 a 5 minutos, NAO feche esta janela)
-python -m PyInstaller --noconfirm --clean --onefile --windowed --uac-admin --name "Peregrino DNS" --icon icone.ico --version-file "build-tools\version_info.txt" --add-data "ui;ui" --add-data "icone.ico;." --collect-all webview --hidden-import pystray._win32 peregrino_dns.py >> "%LOG%" 2>&1
+python -m PyInstaller --noconfirm --clean --onefile --windowed --uac-admin --name "Peregrino DNS" --icon "src\icone.ico" --version-file "build-tools\version_info.txt" --add-data "src\ui;ui" --add-data "src\icone.ico;." --collect-all webview --hidden-import pystray._win32 "src\peregrino_dns.py" >> "%LOG%" 2>&1
 if errorlevel 1 goto erro
 if not exist "dist\Peregrino DNS.exe" goto erro
 

@@ -8,7 +8,7 @@ function sfx(n) { try { const a = SFX[n]; a.currentTime = 0; a.play().catch(() =
 const api = () => window.pywebview.api;
 const S = { servers: [], res: {}, sel: null, testing: false, searching: false, active: [],
   v6: false, custom: false, info: {}, done: 0,
-  filter: 'todos', enc: false, encOn: [], testList: [] };
+  filter: 'todos', enc: false, encOn: [], testList: [], autopilot: false, modeBusy: false };
 // tipos de proteção (o mesmo do Python)
 const TAGS = { seguranca: 'segurança', anuncios: 'sem anúncios', familia: 'bloqueia +18' };
 const TIPO_NAMES = { livre: 'Sem filtro', seguranca: 'Segurança', anuncios: 'Sem anúncios', familia: 'Família' };
@@ -49,36 +49,48 @@ function confirmBox(title, msg, okText = 'Confirmar') {
 /* ---------- lista ---------- */
 function rowHTML(s) {
   const ips = s.primary + (s.secondary ? ' / ' + s.secondary : '');
+  const tagTxt = TAGS[s.cat] ? t('tag_' + s.cat) : '';
   return `<span class="dot"></span>
-    <span class="name">${esc(s.name)}${s.custom ? '<small>salvo</small>' : ''}${TAGS[s.cat] ? `<span class="ctag c-${s.cat}">${TAGS[s.cat]}</span>` : ''}<span class="tag">mais rápido</span>${s.trusted ? '' : '<span class="warn" title="Servidor encontrado na internet. Não sabemos quem cuida dele.">não verificado</span>'}</span>
+    <span class="name">${esc(s.name)}${s.custom ? `<small>${esc(t('row_saved'))}</small>` : ''}${tagTxt ? `<span class="ctag c-${s.cat}">${esc(tagTxt)}</span>` : ''}<span class="tag">${esc(t('row_fastest'))}</span>${s.trusted ? '' : `<span class="warn" title="Servidor encontrado na internet. Não sabemos quem cuida dele.">${esc(t('row_unverified'))}</span>`}</span>
     <span class="ips">${esc(ips)}</span>
-    <span class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3b82f6"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>Ativo</span>
+    <span class="row-act"><span class="act"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#7c6cf0"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>${esc(t('row_active'))}</span><button class="row-apply" type="button" title="${esc(t('row_apply'))}">${esc(t('row_apply'))}</button></span>
     <span class="mbar"><i></i></span><span class="ms">—</span>`;
+}
+function syncButtons() {
+  const hasSel = !!S.sel && visible().some(s => s.primary === S.sel);
+  if ($('bApply')) $('bApply').classList.toggle('ready', hasSel || S.custom);
+  if ($('bRemove')) $('bRemove').disabled = !hasSel;
 }
 function render() {
   const list = $('list'); list.innerHTML = '';
   const vis = visible();
-  if (!vis.length) list.innerHTML = '<div class="empty">Nenhum servidor desse tipo na lista. Clique em “Buscar novos DNS” para procurar mais.</div>';
+  if (!vis.length) list.innerHTML = '<div class="empty">Nenhum servidor desse tipo na lista. Clique em “Buscar novos” para procurar mais.</div>';
   for (const s of vis) {
     const el = document.createElement('div'); el.className = 'row'; el.dataset.ip = s.primary;
     el.innerHTML = rowHTML(s);
     el.onclick = () => select(s.primary);
     el.ondblclick = () => { select(s.primary); applyDNS(); };
     el.oncontextmenu = e => { e.preventDefault(); select(s.primary); openCtx(e, s); };
+    const btnApply = el.querySelector('.row-apply');
+    if (btnApply) btnApply.onclick = e => { e.stopPropagation(); setCustom(false); select(s.primary); applyDNS(); };
     list.appendChild(el);
     paint(s.primary);
   }
-  $('count').textContent = S.filter === 'todos' ? `(${S.servers.length} servidores)` : `(${vis.length} de ${S.servers.length})`;
+  $('count').textContent = S.filter === 'todos'
+    ? t('count_all', { n: S.servers.length })
+    : t('count_flt', { v: vis.length, n: S.servers.length });
   markLeader();
   if (S.sel) select(S.sel, false);
   markActive();
+  syncButtons();
 }
 const rowOf = ip => document.querySelector(`.row[data-ip="${CSS.escape(ip)}"]`);
 function select(ip, scroll = false) {
   document.querySelectorAll('.row.sel').forEach(r => r.classList.remove('sel'));
-  const r = rowOf(ip); if (!r) return;
+  const r = rowOf(ip); if (!r) { syncButtons(); return; }
   r.classList.add('sel'); S.sel = ip;
   if (scroll) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  syncButtons();
 }
 function worst() { return Math.max(1, ...Object.values(S.res).map(r => r.avg || 0)); }
 function paint(ip) {
@@ -102,8 +114,11 @@ function paint(ip) {
       (v.fails ? `\n${v.fails} de ${v.total} consultas sem resposta` : '') : '';
 }
 function markActive() {
-  document.querySelectorAll('.row').forEach(r =>
-    r.querySelector('.act').classList.toggle('on', S.active.includes(r.dataset.ip)));
+  document.querySelectorAll('.row').forEach(r => {
+    const on = S.active.includes(r.dataset.ip);
+    r.classList.toggle('is-active', on);
+    r.querySelector('.act').classList.toggle('on', on);
+  });
 }
 // reordena com animação (FLIP)
 function sortAnimated() {
@@ -286,14 +301,14 @@ function openCtx(e, s) {
   m.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + 'px';
 }
 function closeCtx() { $('ctx').classList.remove('show'); }
-function setCustom(on) { S.custom = on; $('tCustom').classList.toggle('on', on); $('custom').classList.toggle('off', !on); }
+function setCustom(on) { S.custom = on; $('tCustom').classList.toggle('on', on); $('custom').classList.toggle('off', !on); syncButtons(); }
 async function ctxAction(act) {
   const s = ctxServer; closeCtx(); if (!s) return;
   if (act === 'apply') { setCustom(false); select(s.primary); return applyDNS(); }
   if (act === 'primary' || act === 'secondary') {
     const id = act === 'primary' ? 'cP' : 'cS';
     $(id).value = s.primary; $(id + '_r').textContent = ''; setCustom(true);
-    $(id).animate([{ boxShadow: '0 0 0 3px #3b82f6aa' }, { boxShadow: '0 0 0 0 transparent' }], 900);
+    $(id).animate([{ boxShadow: '0 0 0 3px #7c6cf0aa' }, { boxShadow: '0 0 0 0 transparent' }], 900);
     return toast(`${s.name} colocado como ${act === 'primary' ? 'primário' : 'secundário'}. Depois clique em “Aplicar DNS”.`, 'info');
   }
   if (act === 'test') {
@@ -375,7 +390,8 @@ function setFilter(f, save = true) {
   if (S.testing) return toast('Espere o teste terminar para trocar o filtro.', 'warn');
   S.filter = f;
   document.querySelectorAll('#chips [data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
-  const h = $('fhint'); h.textContent = HINTS[f] || ''; h.className = 'fhint' + (HINTS[f] ? ' show c-' + f : '');
+  const h = $('fhint'); const hintTxt = f !== 'todos' ? t('hint_' + f) : '';
+  h.textContent = hintTxt; h.className = 'fhint' + (hintTxt ? ' show c-' + f : '');
   render();
   if (save) {
     api().save_setting('filter', f);
@@ -407,6 +423,76 @@ async function flushDNS() {
   if (r.need_admin) return needAdmin();
   r.ok ? (sfx('limpar'), toast('Cache DNS limpo.', 'ok')) : toast('Erro: ' + r.error, 'err');
 }
+
+/* ---------- Raio-X do DNS ---------- */
+const XR_ICO = {
+  ok: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>',
+  warn: '<svg viewBox="0 0 24 24"><path d="M12 3.5l9 16.5H3z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></svg>',
+  err: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>'
+};
+async function openXray() {
+  $('mXray').classList.add('show');
+  $('xrSub').textContent = 'Analisando velocidade, criptografia, sequestro e proteção…';
+  $('xrList').innerHTML = '<div class="xr-loading">Verificando sua conexão atual…</div>';
+  $('xrAgain').disabled = true;
+  try {
+    const r = await api().run_xray($('adapter').value);
+    const nota = r.score === r.total ? 'Tudo excelente' : r.score >= 3 ? 'Bom, com 1 dica' : 'Atenção recomendada';
+    $('xrSub').textContent = `${r.dns} · ${r.score}/${r.total} itens OK (${nota})`;
+    $('xrList').innerHTML = (r.checks || []).map(c =>
+      `<div class="xr-item ${esc(c.state)}"><span class="xr-ic">${XR_ICO[c.state] || XR_ICO.warn}</span><div><b>${esc(c.title)}</b><small>${esc(c.detail)}</small></div></div>`
+    ).join('');
+  } catch (e) {
+    $('xrSub').textContent = 'Não foi possível concluir o Raio-X agora.';
+    $('xrList').innerHTML = '';
+  } finally {
+    $('xrAgain').disabled = false;
+  }
+}
+
+/* ---------- Modos prontos (1 clique) ---------- */
+async function runMode(mode) {
+  if (S.modeBusy || S.testing) return;
+  if (!S.info.windows) return toast('A troca de DNS só funciona no Windows.', 'warn');
+  S.modeBusy = true;
+  const btns = [...document.querySelectorAll('[data-mode]')];
+  btns.forEach(b => { b.disabled = true; b.classList.toggle('busy', b.dataset.mode === mode); });
+  const labels = { jogo: 'Modo Jogo', blindado: 'Modo Blindado', familia: 'Modo Família' };
+  status(`Ativando ${labels[mode] || mode}: escolhendo o servidor mais rápido…`);
+  try {
+    const r = await api().apply_mode($('adapter').value, mode, S.v6);
+    if (r.need_admin) return needAdmin();
+    if (!r.ok) return toast('Não consegui ativar o modo: ' + (r.error || 'erro'), 'err');
+    sfx('aplicar');
+    if (r.cat) setFilter(r.cat, false);
+    if (mode !== 'jogo' && S.info.doh_supported) { S.enc = true; paintEnc(); }
+    if (r.primary) select(r.primary, true);
+    const extra = (r.flushed ? ' · cache limpo' : '') + encNote(r);
+    toast(`${r.label} ativado: ${r.server} (${fmt(r.ms)})${extra}`, 'ok');
+    status(`✔ ${r.label} ativo: ${r.server} (${fmt(r.ms)})${extra}`);
+    refreshCurrent();
+  } finally {
+    S.modeBusy = false;
+    btns.forEach(b => { b.disabled = false; b.classList.remove('busy'); });
+  }
+}
+
+/* ---------- Piloto automático ---------- */
+function paintAuto() { if ($('tAuto')) $('tAuto').classList.toggle('on', S.autopilot); }
+async function toggleAuto() {
+  if (!S.info.windows) return toast('O piloto automático só funciona no Windows.', 'warn');
+  if (!S.info.admin) return needAdmin();
+  S.autopilot = !S.autopilot; paintAuto();
+  await api().set_autopilot(S.autopilot);
+  toast(S.autopilot
+    ? 'Piloto automático ligado: se seu DNS falhar ou ficar lento, eu troco sozinho.'
+    : 'Piloto automático desligado.', S.autopilot ? 'ok' : 'info');
+}
+function onAutoPilot(d) { S.autopilot = !!(d && d.autopilot); paintAuto(); }
+function onAutoSwitch(d) {
+  if (d && d.msg) toast(d.msg, 'ok');
+  refreshCurrent();
+}
 async function searchDNS() {
   if (S.searching || S.testing) return;
   S.searching = true;
@@ -416,7 +502,7 @@ async function searchDNS() {
   status('Testando servidores DNS de empresas conhecidas…');
   let added = [];
   try { added = await api().search(); } catch (e) { added = []; }
-  S.searching = false; b.disabled = false; b.querySelector('span:not(.ico)').textContent = 'Buscar novos DNS';
+  S.searching = false; b.disabled = false; b.querySelector('span:not(.ico)').textContent = 'Buscar novos';
   if (!added.length) {
     Sky.set('idle'); hero('Nenhum DNS novo', 'Você já tem todos os DNS seguros da lista, ou eles não responderam agora', '', 0);
     return toast('Nenhum DNS seguro novo para adicionar.', 'info');
@@ -679,13 +765,13 @@ async function clickUpdate() {
     } else if (r && r.ok) {
       $('updTxt').textContent = 'Atualizado (' + S.info.version + ')';
       toast(`Você já está na versão mais recente (${S.info.version}).`, 'ok');
-      setTimeout(() => { if (!updateInfo) $('updTxt').textContent = 'Verificar atualizações'; }, 3500);
+      setTimeout(() => { if (!updateInfo) $('updTxt').textContent = 'Atualizações'; }, 3500);
     } else {
-      $('updTxt').textContent = 'Verificar atualizações';
+      $('updTxt').textContent = 'Atualizações';
       toast('Não foi possível verificar atualizações agora. Verifique sua internet.', 'warn');
     }
   } catch (e) {
-    $('updTxt').textContent = 'Verificar atualizações';
+    $('updTxt').textContent = 'Atualizações';
     toast('Não foi possível verificar atualizações agora.', 'warn');
   } finally {
     if (!updateInfo) { btn.disabled = false; btn.classList.remove('spin'); }
@@ -704,9 +790,21 @@ async function boot() {
   if ($('crVer')) $('crVer').textContent = S.info.version;
   if ($('abVer')) $('abVer').textContent = String(S.info.version || '').replace(/^v/i, '');
   const pill = $('adminPill');
-  if (!S.info.windows) { pill.className = 'pill off'; pill.querySelector('span').textContent = 'Troca de DNS só no Windows'; }
-  else if (S.info.admin) { pill.className = 'pill ok'; pill.querySelector('span').textContent = 'Modo administrador'; }
-  else { pill.className = 'pill warn'; pill.querySelector('span').textContent = 'Reabrir como administrador'; pill.onclick = () => api().relaunch_admin(); }
+  const paintAdmin = () => {
+    if (!S.info.windows) { pill.className = 'pill off'; pill.querySelector('span').textContent = t('admin_win'); }
+    else if (S.info.admin) { pill.className = 'pill ok'; pill.querySelector('span').textContent = t('admin_ok'); }
+    else { pill.className = 'pill warn'; pill.querySelector('span').textContent = t('admin_warn'); pill.onclick = () => api().relaunch_admin(); }
+  };
+  paintAdmin();
+  window.onLangChange = () => {
+    paintAdmin();
+    const h = $('fhint'); const hintTxt = S.filter !== 'todos' ? t('hint_' + S.filter) : '';
+    h.textContent = hintTxt; h.className = 'fhint' + (hintTxt ? ' show c-' + S.filter : '');
+    render();
+    if (!S.testing && !S.modeBusy) status(t('status_ready'));
+  };
+  if ($('langSel')) $('langSel').onchange = e => applyLang(e.target.value, true);
+  applyLang((S.info.settings || {}).lang || '', false);
   if (S.info.updated) {
     updDialog('Atualizado com sucesso!', `Você já está usando o Peregrino DNS ${S.info.updated}.`, 100, 'ok', S.info.release_notes);
     setTimeout(ding, 300);
@@ -714,6 +812,7 @@ async function boot() {
   $('mUpdate').onclick = e => { if ((e.target.id === 'mUpdate' && $('uAct').style.display !== 'none') || e.target.hasAttribute('data-close')) $('mUpdate').classList.remove('show'); };
   const st = S.info.settings || {};
   S.enc = !!st.encrypt && !!S.info.doh_supported; paintEnc();
+  S.autopilot = !!st.autopilot; paintAuto();
   if (!S.info.doh_supported) { $('tEnc').classList.add('na'); $('tEnc').title = 'A criptografia de DNS do Windows só existe no Windows 11.'; }
   document.querySelectorAll('#chips [data-f]').forEach(b => b.onclick = () => setFilter(b.dataset.f));
   setFilter(st.filter || 'todos', false);
@@ -728,6 +827,10 @@ async function boot() {
   $('mPodium').onclick = e => { if (e.target.id === 'mPodium' || e.target.hasAttribute('data-close')) closePodium(); };
   $('bApply').onclick = () => applyDNS();
   $('bNet').onclick = openSpeed; $('spGo').onclick = startSpeed; gInit();
+  $('bXray').onclick = openXray; $('xrAgain').onclick = openXray;
+  $('mXray').onclick = e => { if (e.target.id === 'mXray' || e.target.closest('[data-close]')) $('mXray').classList.remove('show'); };
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => runMode(b.dataset.mode));
+  if ($('tAuto')) $('tAuto').onclick = toggleAuto;
   $('mSpeed').onclick = e => { if (e.target.id === 'mSpeed' || e.target.hasAttribute('data-close')) closeSpeed(); };
   $('bFlush').onclick = flushDNS;
   $('bReset').onclick = openRestore;
@@ -764,6 +867,7 @@ async function boot() {
       $('mAbout').classList.remove('show');
       $('mAdd').classList.remove('show');
       $('mRestore').classList.remove('show');
+      $('mXray').classList.remove('show');
       closeTipo();
       closePodium();
       if (!SP.running) closeSpeed();
@@ -771,7 +875,7 @@ async function boot() {
   });
   document.addEventListener('contextmenu', e => { if (!e.target.closest('.row') && !e.target.closest('input')) e.preventDefault(); });
   $('list').addEventListener('scroll', closeCtx);
-  toggle('tCustom', 'custom', () => $('custom').classList.toggle('off', !S.custom));
+  toggle('tCustom', 'custom', () => { $('custom').classList.toggle('off', !S.custom); syncButtons(); });
   loadAdapters();
   if ($('bUpdate')) $('bUpdate').onclick = clickUpdate;
   if (S.info.windows) setInterval(() => { if (!S.testing && !S.paused && !document.hidden) refreshCurrent(); }, 5000);   // DNS atual sempre em dia
@@ -789,6 +893,6 @@ function setPaused(v) {
     if (!S.testing) refreshCurrent();
   }
 }
-window.app = { onResult, onTestDone, onSpeed, onUpdate, onUpdateProgress, setPaused };
+window.app = { onResult, onTestDone, onSpeed, onUpdate, onUpdateProgress, setPaused, onAutoPilot, onAutoSwitch };
 if (window.pywebview && window.pywebview.api && window.pywebview.api.init) boot();
 else window.addEventListener('pywebviewready', boot);

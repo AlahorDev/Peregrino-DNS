@@ -1,4 +1,4 @@
 @echo off
 cd /d "%~dp0"
 python -m pip install -q -r requirements.txt
-start "" pythonw peregrino_dns.py
+start "" pythonw "src\peregrino_dns.py"

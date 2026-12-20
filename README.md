@@ -28,39 +28,52 @@ Precisa do Python 3.10 ou mais novo.
 
 ```bash
 pip install -r requirements.txt
-python peregrino_dns.py
+python src/peregrino_dns.py
 ```
 
 Ou dê dois cliques em `Abrir (modo desenvolvedor).bat` na raiz do projeto.
 
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q tests
+```
+
+Os testes só leem arquivos (não mexem no DNS). Mais detalhes em [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+
 ## Gerar o .exe
 
-Na pasta `build-tools`, dê dois cliques em `build-tools\COMPILAR.bat` (ou execute pelo terminal a partir da raiz). O executável será gerado na raiz do projeto em `dist\Peregrino DNS.exe`.
+Dê dois cliques em `build-tools\COMPILAR.bat` (ou execute pelo terminal a partir da raiz). O executável será gerado na raiz do projeto em `dist\Peregrino DNS.exe`.
 
 ## Gerar o instalador
 
-Na pasta `build-tools`, dê dois cliques em `build-tools\GERAR_INSTALADOR.bat`. Ele instala as dependências, gera o `.exe` e monta o instalador usando `build-tools\instalador.iss` com o [Inno Setup](https://jrsoftware.org/isinfo.php) (que ele mesmo instala via `winget` se faltar). O instalador sai na raiz do projeto em `instalador\Peregrino-DNS-Instalador-2.8.exe`.
+Dê dois cliques em `build-tools\GERAR_INSTALADOR.bat`. Ele instala as dependências, gera o `.exe` e monta o instalador usando `build-tools\instalador.iss` com o [Inno Setup](https://jrsoftware.org/isinfo.php) (que ele mesmo instala via `winget` se faltar). O instalador sai na raiz do projeto em `instalador\Peregrino-DNS-Instalador-2.9.exe`.
 
 O instalador coloca o programa em Arquivos de Programas, cria os atalhos no Menu Iniciar e na área de trabalho, tem a opção de abrir junto com o Windows e aparece em "Adicionar ou remover programas" para desinstalar.
 
 ## Organização
 
 ```
-peregrino_dns.py               rede, testes, troca de DNS, teste de internet e bandeja
-icone.ico                      ícone do programa
-Abrir (modo desenvolvedor).bat atalho para rodar direto pelo Python
-requirements.txt               dependências Python
-ui/index.html                  estrutura da tela
-ui/estilo.css                  visual
-ui/js/ceu.js                   painel do céu com o falcão animado
-ui/js/app.js                   lista, botões, testes e sons
-ui/imagens/                    falcão, fundo, ícones
-ui/sons/                       sons de aplicar, limpar cache e concluído
-build-tools/COMPILAR.bat       gera apenas o .exe
+src/peregrino_dns.py             rede, testes, troca de DNS, teste de internet e bandeja
+src/icone.ico                    ícone do programa
+src/ui/index.html                estrutura da tela
+src/ui/estilo.css                visual
+src/ui/js/ceu.js                 painel do céu com o falcão animado
+src/ui/js/app.js                 lista, botões, testes e sons
+src/ui/imagens/                  falcão, fundo, ícones
+src/ui/sons/                     sons de aplicar, limpar cache e concluído
+build-tools/COMPILAR.bat         gera apenas o .exe
 build-tools/GERAR_INSTALADOR.bat gera o .exe e o instalador
-build-tools/instalador.iss     script do Inno Setup
-build-tools/version_info.txt   metadados de versão e autoria do .exe
-LICENSE                        licença MIT
+build-tools/instalador.iss       script do Inno Setup
+build-tools/version_info.txt     metadados de versão e autoria do .exe
+.github/workflows/release.yml    no GitHub: testa, gera o .exe, o instalador e a Release
+tests/                           testes automáticos
+docs/                            desenvolvimento e histórico de versões
+Abrir (modo desenvolvedor).bat   atalho para rodar direto pelo Python
+requirements.txt                 dependências do programa
+requirements-dev.txt             ferramentas de desenvolvimento (pytest)
+LICENSE                          licença MIT
 ```
 
 Na pasta do usuário (`%USERPROFILE%`) o programa guarda:
@@ -81,7 +94,7 @@ O Peregrino DNS utiliza projetos de código aberto incríveis, cada um sob sua r
 
 ## Créditos
 
-- **Peregrino DNS** — Versão 2.8
+- **Peregrino DNS** — Versão 2.9
 - Criado por **Alahor Lab**, com ajuda de ferramentas de IA.
 - Feito no Brasil 🇧🇷
 - Canal no YouTube: [Alahor Lab](https://youtube.com/@AlahorLab) (`youtube.com/@AlahorLab`)

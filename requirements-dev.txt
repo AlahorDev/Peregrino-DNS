@@ -1,0 +1,2 @@
+# Ferramentas só para desenvolver (não vão dentro do programa)
+pytest>=8.0
